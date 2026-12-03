@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
-import { Lock, Unlock, Clock, CalendarDays, Loader2, Scissors } from 'lucide-react';
+import { Lock, Unlock, Clock, CalendarDays, Loader2, Scissors, CalendarOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   BusinessHourRow,
@@ -18,6 +18,7 @@ import {
   sanitizeLunchBreak,
 } from '@/lib/businessHours';
 import { useBarbers } from '@/hooks/useBarbers';
+import { useHolidays } from '@/hooks/useHolidays';
 
 interface BlockedSlot {
   id: string;
@@ -60,6 +61,13 @@ export function BlockedSlotsManager({ fixedBarberId, defaultBarberId }: BlockedS
   }, [fixedBarberId, defaultBarberId, barbers, selectedBarberId]);
 
   const activeBarberId = fixedBarberId || selectedBarberId || barbers[0]?.id || null;
+  const {
+    tableAvailable: holidaysTableAvailable,
+    getBlockedHoliday,
+    resolveHoliday,
+    setHolidayBlockedState,
+  } = useHolidays(activeBarberId);
+  const selectedHoliday = useMemo(() => resolveHoliday(selectedDate), [resolveHoliday, selectedDate]);
 
   useEffect(() => {
     fetchBusinessHours();
@@ -315,6 +323,8 @@ export function BlockedSlotsManager({ fixedBarberId, defaultBarberId }: BlockedS
               onSelect={(date) => date && setSelectedDate(date)}
               locale={ptBR}
               disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+              modifiers={{ holiday: (date) => Boolean(getBlockedHoliday(date)) }}
+              modifiersClassNames={{ holiday: 'bg-orange-500/20 text-orange-500 font-semibold' }}
               className="rounded-md border"
             />
 
@@ -357,6 +367,53 @@ export function BlockedSlotsManager({ fixedBarberId, defaultBarberId }: BlockedS
             </CardTitle>
           </CardHeader>
           <CardContent>
+            {selectedHoliday && (
+              <div
+                className={cn(
+                  'mb-4 rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs',
+                  selectedHoliday.isBlocked
+                    ? 'bg-orange-500/10 border-orange-500/30 text-orange-500'
+                    : 'bg-green-500/10 border-green-500/30 text-green-600'
+                )}
+              >
+                <div className="flex items-start gap-2">
+                  <CalendarOff className="h-4 w-4 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">
+                      {selectedHoliday.isBlocked
+                        ? `Feriado: ${selectedHoliday.name} (Bloqueado automaticamente)`
+                        : `Feriado liberado: ${selectedHoliday.name}`}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {selectedHoliday.isBlocked
+                        ? 'Clientes não conseguem agendar nesta data.'
+                        : 'Exceção ativa: clientes podem agendar normalmente neste feriado.'}
+                    </p>
+                  </div>
+                </div>
+                {holidaysTableAvailable && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs shrink-0"
+                    onClick={() =>
+                      void setHolidayBlockedState({
+                        dateStr: selectedHoliday.date,
+                        name: selectedHoliday.name,
+                        shouldBlock: !selectedHoliday.isBlocked,
+                        source: selectedHoliday.source,
+                        targetBarberId: activeBarberId,
+                        isRecurring: selectedHoliday.record?.is_recurring ?? false,
+                      })
+                    }
+                  >
+                    {selectedHoliday.isBlocked ? 'Atender neste feriado' : 'Bloquear feriado'}
+                  </Button>
+                )}
+              </div>
+            )}
+
             {loading ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-6 w-6 animate-spin" />

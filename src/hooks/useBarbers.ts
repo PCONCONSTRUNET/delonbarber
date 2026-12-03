@@ -17,6 +17,7 @@ export interface Barber {
   is_active: boolean;
   is_open_today: boolean;
   notify_push: boolean;
+  auto_block_holidays?: boolean;
   display_order: number;
   created_at: string;
   updated_at: string;
@@ -79,6 +80,7 @@ export function useBarbers(options?: { includeInactive?: boolean }) {
         ...b,
         commission_percent: Number(b.commission_percent ?? 50),
         notify_push: b.notify_push ?? true,
+        auto_block_holidays: b.auto_block_holidays ?? true,
       }));
     },
     staleTime: 60_000,

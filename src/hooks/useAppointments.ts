@@ -5,6 +5,8 @@ import { format, startOfWeek, endOfWeek } from 'date-fns';
 import { notifyAdmin, notifyBarber } from '@/lib/oneSignalPush';
 import { invalidateMyPackagesCache } from '@/hooks/useMyPackages';
 import { BusinessHourRow, normalizeAndSyncBusinessHours, resolveBusinessHoursForBarber } from '@/lib/businessHours';
+import { fetchHolidayRecordsSafe } from '@/hooks/useHolidays';
+import { getBlockedHolidayForDate } from '@/lib/holidays';
 
 
 export interface Service {
@@ -219,7 +221,7 @@ export function useAppointments() {
     const appointmentDateStr = format(appointmentDate, 'yyyy-MM-dd');
     const todayStr = format(new Date(), 'yyyy-MM-dd');
 
-    const [packagesRes, exclusiveRes] = await Promise.all([
+    const [packagesRes, exclusiveRes, holidaysRes, barberRes] = await Promise.all([
       supabase
         .from('client_packages')
         .select('id, package_id, barber_id, start_date, end_date, packages:package_id(type)')
@@ -231,7 +233,27 @@ export function useAppointments() {
         .select('id')
         .eq('user_id', user.id)
         .maybeSingle(),
+      fetchHolidayRecordsSafe(),
+      barberId
+        ? supabase.from('barbers').select('*').eq('id', barberId).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
+
+    const autoBlockNational = (barberRes.data as any)?.auto_block_holidays !== false;
+    const blockedHoliday = getBlockedHolidayForDate(appointmentDateStr, {
+      barberId: barberId ?? null,
+      autoBlockNational,
+      holidayRecords: holidaysRes.records,
+    });
+
+    if (blockedHoliday) {
+      toast({
+        title: "🎌 Feriado — Sem atendimento",
+        description: `Não há atendimento em ${blockedHoliday.name} (${format(appointmentDate, 'dd/MM')}). Por favor, escolha outra data.`,
+        variant: "destructive"
+      });
+      return null;
+    }
 
     const rawActivePackages = packagesRes.data;
     const pkgError = packagesRes.error;
@@ -565,6 +587,12 @@ export function useAppointments() {
         toast({
           title: "⚠️ Intervalo de almoço",
           description: "Este horário coincide com o intervalo de almoço. Por favor, escolha outro horário.",
+          variant: "destructive"
+        });
+      } else if (msg.includes('HOLIDAY_BLOCKED')) {
+        toast({
+          title: "🎌 Feriado — Sem atendimento",
+          description: "Não há atendimento neste feriado. Por favor, escolha outra data.",
           variant: "destructive"
         });
       } else if (msg.includes('VIP_SATURDAY_BLOCKED')) {

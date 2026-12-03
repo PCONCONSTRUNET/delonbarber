@@ -9,6 +9,7 @@ import { format, startOfWeek, endOfWeek } from 'date-fns';
 import { supabase } from '@/integrations/supabase/client';
 import { useMyPackages } from '@/hooks/useMyPackages';
 import { useIsExclusiveClient } from '@/hooks/useExclusiveClients';
+import { useHolidays } from '@/hooks/useHolidays';
 import { getScheduleDaySummary, sanitizeLunchBreak } from '@/lib/businessHours';
 
 
@@ -37,9 +38,17 @@ export function DateTimeSelection({
 }: DateTimeSelectionProps) {
   const { packages, hasActiveSubscription, loading: packagesLoading, fetchMyPackages } = useMyPackages();
   const { isExclusive: isExclusiveClient, loading: isExclusiveClientLoading } = useIsExclusiveClient();
+  const { getBlockedHoliday, getMonthHolidays } = useHolidays(selectedBarberId);
+  const [displayMonth, setDisplayMonth] = useState<Date>(() => selectedDate || new Date());
   const [blockedWeekDates, setBlockedWeekDates] = useState<Date[]>([]);
   const [isVipBooking, setIsVipBooking] = useState(false);
   const [isSequentialVipBooking, setIsSequentialVipBooking] = useState(false);
+
+  useEffect(() => {
+    if (selectedDate) {
+      setDisplayMonth(selectedDate);
+    }
+  }, [selectedDate]);
 
   const isVipSubscriber = useMemo(
     () => hasActiveSubscription || packages.some((p) => p.status === 'active'),
@@ -284,9 +293,10 @@ export function DateTimeSelection({
     return businessHours.find(bh => bh.day_of_week === dayOfWeek) || null;
   }, [selectedDate, businessHours]);
 
-  // Generate available time slots based on business hours (excluding lunch break)
+  // Generate available time slots based on business hours (excluding lunch break and holidays)
   const availableSlots = useMemo(() => {
     if (!selectedDate || !selectedDayHours || !selectedDayHours.is_open) return [];
+    if (getBlockedHoliday(selectedDate)) return [];
     const dow = selectedDate.getDay();
     if (
       (dow === 6 && (isVipOrExclusiveClient || isVipAccessLoading)) ||
@@ -348,7 +358,7 @@ export function DateTimeSelection({
     }
 
     return slots;
-  }, [selectedDate, selectedDayHours, selectedServices, isVipOrExclusiveClient, isVipAccessLoading, isVipSubscriber, packagesLoading]);
+  }, [selectedDate, selectedDayHours, selectedServices, getBlockedHoliday, isVipOrExclusiveClient, isVipAccessLoading, isVipSubscriber, packagesLoading]);
 
   // Check if a date is blocked due to VIP weekly limit
   const isDateBlockedByVip = (date: Date): boolean => {
@@ -357,21 +367,29 @@ export function DateTimeSelection({
     );
   };
 
-  // Disable days that are closed OR blocked by VIP weekly limit OR Saturday/weekend for VIP/exclusive clients
+  // Disable days that are closed OR holiday OR blocked by VIP weekly limit OR Saturday/weekend for VIP/exclusive clients
   const disabledDays = (date: Date) => {
     const dayOfWeek = date.getDay();
     const dayHours = businessHours.find(bh => bh.day_of_week === dayOfWeek);
     const isPast = date < new Date(new Date().setHours(0, 0, 0, 0));
     const isBlockedByVipLimit = isDateBlockedByVip(date);
+    const isHolidayBlocked = Boolean(getBlockedHoliday(date));
     // Saturday (6) is blocked for VIP subscribers and exclusive clients, or while loading to prevent race conditions.
     // Sunday (0) is also blocked for VIP subscribers so only configured weekdays (Mon-Fri / Tue-Fri) remain available.
     const isSaturdayRestricted = dayOfWeek === 6 && (isVipOrExclusiveClient || isVipAccessLoading);
     const isSundayRestrictedForVip = dayOfWeek === 0 && (isVipSubscriber || packagesLoading);
 
-    return isPast || !dayHours?.is_open || isBlockedByVipLimit || isSaturdayRestricted || isSundayRestrictedForVip;
+    return (
+      isPast ||
+      !dayHours?.is_open ||
+      isHolidayBlocked ||
+      isBlockedByVipLimit ||
+      isSaturdayRestricted ||
+      isSundayRestrictedForVip
+    );
   };
 
-  // Clear selectedDate if it becomes restricted (e.g. Saturday when VIP status finishes loading)
+  // Clear selectedDate if it becomes restricted (e.g. holiday or Saturday when VIP status finishes loading)
   useEffect(() => {
     if (!selectedDate || isVipAccessLoading) return;
     const dow = selectedDate.getDay();
@@ -379,10 +397,16 @@ export function DateTimeSelection({
     const restrictedByVip =
       (dow === 6 && isVipOrExclusiveClient) ||
       (dow === 0 && isVipSubscriber);
+    const isHolidayBlocked = Boolean(getBlockedHoliday(selectedDate));
     const isInBlockedWeek = blockedWeekDates.some(
       (blockedDate) => blockedDate.toDateString() === selectedDate.toDateString()
     );
-    if (restrictedByVip || (businessHours.length > 0 && !dayHours?.is_open) || isInBlockedWeek) {
+    if (
+      restrictedByVip ||
+      isHolidayBlocked ||
+      (businessHours.length > 0 && !dayHours?.is_open) ||
+      isInBlockedWeek
+    ) {
       onSelectDate(undefined);
     }
   }, [
@@ -392,6 +416,7 @@ export function DateTimeSelection({
     isVipSubscriber,
     businessHours,
     blockedWeekDates,
+    getBlockedHoliday,
     onSelectDate,
   ]);
 
@@ -404,17 +429,32 @@ export function DateTimeSelection({
     [businessHours, isVipOrExclusiveClient, isVipSubscriber]
   );
 
-  // Custom day content to show VIP blocked indicator
+  const monthHolidays = useMemo(
+    () =>
+      getMonthHolidays(displayMonth.getFullYear(), displayMonth.getMonth()).filter(
+        (h) => h.isBlocked
+      ),
+    [displayMonth, getMonthHolidays]
+  );
+
+  const selectedDateHoliday = useMemo(
+    () => (selectedDate ? getBlockedHoliday(selectedDate) : null),
+    [selectedDate, getBlockedHoliday]
+  );
+
+  // Custom day content to show VIP blocked and holiday indicators
   const modifiers = useMemo(() => {
     return {
-      vipBlocked: blockedWeekDates
+      vipBlocked: blockedWeekDates,
+      holiday: (date: Date) => Boolean(getBlockedHoliday(date)),
     };
-  }, [blockedWeekDates]);
+  }, [blockedWeekDates, getBlockedHoliday]);
 
   const modifiersClassNames = {
     vipBlocked: isSequentialVipBooking
       ? 'opacity-30 line-through cursor-not-allowed text-red-400'
-      : 'bg-yellow-500/20 text-yellow-600 line-through cursor-not-allowed'
+      : 'bg-yellow-500/20 text-yellow-600 line-through cursor-not-allowed',
+    holiday: 'bg-orange-500/15 text-orange-500 line-through cursor-not-allowed',
   };
 
   const formatTime = (time: string) => {
@@ -486,6 +526,8 @@ export function DateTimeSelection({
         <div className="bg-card/80 rounded-2xl p-3 overflow-hidden">
           <Calendar
             mode="single"
+            month={displayMonth}
+            onMonthChange={setDisplayMonth}
             selected={selectedDate}
             onSelect={onSelectDate}
             disabled={disabledDays}
@@ -522,6 +564,9 @@ export function DateTimeSelection({
             {scheduleSummary.saturdayBlockedByVip && (
               <span>🚫 Sáb (VIP)</span>
             )}
+            {monthHolidays.length > 0 && (
+              <span>🎌 Feriado</span>
+            )}
             {isVipBooking && blockedWeekDates.length > 0 && (
               <span className="flex items-center gap-1">
                 <div className="w-3 h-3 rounded bg-yellow-500/30"></div>
@@ -529,6 +574,16 @@ export function DateTimeSelection({
               </span>
             )}
           </div>
+
+          {monthHolidays.length > 0 && (
+            <p className="mt-2 text-center text-[11px] text-orange-500/90">
+              🎌 Feriados sem atendimento em{' '}
+              <span className="capitalize">{format(displayMonth, 'MMMM', { locale: ptBR })}</span>:{' '}
+              {monthHolidays
+                .map((h) => `${h.date.slice(8, 10)}/${h.date.slice(5, 7)} (${h.name})`)
+                .join(' · ')}
+            </p>
+          )}
         </div>
       </motion.div>
 
@@ -592,7 +647,11 @@ export function DateTimeSelection({
           </div>
         ) : availableSlots.length === 0 ? (
           <div className="bg-card/50 rounded-2xl p-6 text-center">
-            <p className="text-muted-foreground text-sm">😔 Fechado neste dia</p>
+            <p className="text-muted-foreground text-sm">
+              {selectedDateHoliday
+                ? `🎌 Feriado (${selectedDateHoliday.name}) — sem atendimento neste dia`
+                : '😔 Fechado neste dia'}
+            </p>
           </div>
         ) : (
         <div className="grid grid-cols-4 gap-2">

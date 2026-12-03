@@ -140,6 +140,7 @@ export type Database = {
       }
       barbers: {
         Row: {
+          auto_block_holidays: boolean
           avatar_url: string | null
           bio: string | null
           commission_percent: number
@@ -157,6 +158,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          auto_block_holidays?: boolean
           avatar_url?: string | null
           bio?: string | null
           commission_percent?: number
@@ -174,6 +176,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          auto_block_holidays?: boolean
           avatar_url?: string | null
           bio?: string | null
           commission_percent?: number
@@ -461,6 +464,53 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      holidays: {
+        Row: {
+          barber_id: string | null
+          created_at: string
+          created_by: string | null
+          holiday_date: string
+          id: string
+          is_blocked: boolean
+          is_recurring: boolean
+          name: string
+          source: string
+          updated_at: string
+        }
+        Insert: {
+          barber_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          holiday_date: string
+          id?: string
+          is_blocked?: boolean
+          is_recurring?: boolean
+          name: string
+          source?: string
+          updated_at?: string
+        }
+        Update: {
+          barber_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          holiday_date?: string
+          id?: string
+          is_blocked?: boolean
+          is_recurring?: boolean
+          name?: string
+          source?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "holidays_barber_id_fkey"
+            columns: ["barber_id"]
+            isOneToOne: false
+            referencedRelation: "barbers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       loyalty_program: {
         Row: {

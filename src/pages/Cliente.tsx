@@ -12,6 +12,7 @@ import { useMyPackages } from '@/hooks/useMyPackages';
 import { useAuthReady } from '@/hooks/useAuthReady';
 import { Badge } from '@/components/ui/badge';
 import { useBusinessHours } from '@/hooks/useAppointments';
+import { useHolidays } from '@/hooks/useHolidays';
 
 
 const Cliente = () => {
@@ -22,6 +23,8 @@ const Cliente = () => {
   const { isBarber } = useMyBarber();
   const { packages } = useMyPackages();
   const { businessHours } = useBusinessHours();
+  const { getBlockedHoliday } = useHolidays();
+  const todayHoliday = getBlockedHoliday(new Date());
 
   // Resumo dinâmico dos horários (agrupa dias consecutivos com o mesmo horário)
   const hoursSummary = (() => {
@@ -305,11 +308,16 @@ const Cliente = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
-          className="mt-6 p-4 rounded-2xl glass-effect"
+          className="mt-6 p-4 rounded-2xl glass-effect space-y-1.5"
         >
           <p className="text-center text-sm text-muted-foreground">
             📍 {hoursSummary || 'Carregando horários...'}
           </p>
+          {todayHoliday && (
+            <p className="text-center text-xs font-medium text-orange-500">
+              🎌 Hoje é feriado ({todayHoliday.name}) — sem atendimento
+            </p>
+          )}
         </motion.div>
       </main>
     </div>

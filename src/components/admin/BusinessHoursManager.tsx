@@ -15,6 +15,7 @@ import {
   sanitizeLunchBreak,
 } from '@/lib/businessHours';
 import { useBarbers } from '@/hooks/useBarbers';
+import { HolidaysManager } from '@/components/admin/HolidaysManager';
 
 interface BusinessHour {
   id: string;
@@ -479,6 +480,9 @@ export function BusinessHoursManager({
           );
         })}
       </div>
+
+      {/* Feriados automáticos / personalizados */}
+      <HolidaysManager targetBarberId={activeTargetBarberId} />
 
       <AnimatePresence>
         {hasChanges && (
