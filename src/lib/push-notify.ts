@@ -36,6 +36,7 @@ export interface SendPushResult {
   skipped?: boolean;
   reason?: string;
   error?: string;
+  invalidIds?: string[];
 }
 
 const DEFAULT_SETTINGS: PushNotificationSettingsSnapshot = {
@@ -127,11 +128,52 @@ export async function sendPush(args: SendPushArgs): Promise<SendPushResult> {
       return { ok: true, sent: 0, skipped: true, reason: 'Desativado nas configurações de push' };
     }
 
-    const { eventKey: _ignoredEventKey, ...payload } = args;
+    const { eventKey: _ignoredEventKey, ...rawPayload } = args;
+    const normalizedUrl =
+      rawPayload.url && rawPayload.url.startsWith('/') && typeof window !== 'undefined'
+        ? `${window.location.origin}${rawPayload.url}`
+        : rawPayload.url;
+
+    const payload = {
+      ...rawPayload,
+      ...(normalizedUrl ? { url: normalizedUrl } : {}),
+    };
+
     const { data, error } = await supabase.functions.invoke('send-push', { body: payload });
     if (error) {
-      console.error('[sendPush] error:', error);
-      return { ok: false, sent: 0, error: error.message };
+      let detail = error.message;
+      let invalidIds: string[] = [];
+      try {
+        const ctx = (error as { context?: Response }).context;
+        if (ctx && typeof ctx.json === 'function') {
+          const errBody = (await ctx.json()) as {
+            error?: string;
+            result?: {
+              errors?:
+                | string[]
+                | { invalid_player_ids?: string[]; invalid_subscription_ids?: string[] };
+            };
+          };
+          const errs = errBody?.result?.errors;
+          if (Array.isArray(errs) && errs.length > 0) {
+            detail = errs.join('; ');
+          } else if (errs && !Array.isArray(errs)) {
+            invalidIds = [
+              ...(errs.invalid_player_ids ?? []),
+              ...(errs.invalid_subscription_ids ?? []),
+            ];
+            if (invalidIds.length > 0) {
+              detail = `IDs inválidos encontrados (${invalidIds.length})`;
+            }
+          } else if (errBody?.error) {
+            detail = errBody.error;
+          }
+        }
+      } catch {
+        /* noop */
+      }
+      console.error('[sendPush] error:', detail, error);
+      return { ok: false, sent: 0, error: detail, invalidIds };
     }
 
     return {

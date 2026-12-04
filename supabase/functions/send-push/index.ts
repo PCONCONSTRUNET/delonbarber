@@ -73,6 +73,9 @@ Deno.serve(async (req) => {
       playerIds = (subs ?? []).map((s) => String(s.player_id).trim()).filter(Boolean);
     }
 
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    playerIds = playerIds.filter((id) => UUID_REGEX.test(id));
+
     if (playerIds.length === 0) {
       return new Response(
         JSON.stringify({ ok: true, sent: 0, reason: "Nenhum dispositivo inscrito" }),
@@ -80,12 +83,17 @@ Deno.serve(async (req) => {
       );
     }
 
+    const normalizedUrl =
+      body.url && body.url.startsWith("/")
+        ? `https://delonbarber.com${body.url}`
+        : body.url;
+
     const payload = {
       app_id: APP_ID,
       include_subscription_ids: [...new Set(playerIds)],
       headings: { en: body.title, pt: body.title },
       contents: { en: body.message, pt: body.message },
-      url: body.url,
+      ...(normalizedUrl ? { url: normalizedUrl } : {}),
       data: body.data ?? {},
     };
 

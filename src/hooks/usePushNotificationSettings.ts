@@ -45,6 +45,7 @@ export const DEFAULT_PUSH_SETTINGS_FORM: PushSettingsFormState = {
 };
 
 const QUERY_KEY = ['admin', 'push-notification-settings'] as const;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isMissingBackendError(error: { code?: string; message?: string } | null | undefined): boolean {
   if (!error) return false;
@@ -81,7 +82,7 @@ async function fetchCountsFallback(): Promise<PushSubscriptionCounts> {
   const barberSet = new Set<string>();
   const clientSet = new Set<string>();
   (subs || []).forEach((s) => {
-    if (!s.player_id) return;
+    if (!s.player_id || !UUID_REGEX.test(s.player_id)) return;
     if (s.role === 'admin') adminSet.add(s.player_id);
     else if (s.role === 'barber') barberSet.add(s.player_id);
     else if (s.role === 'cliente') clientSet.add(s.player_id);
@@ -224,7 +225,25 @@ export function usePushNotificationSettings() {
       return false;
     }
 
-    const result = await sendPush({
+    // Limpa automaticamente player_ids sintéticos inválidos (ex: "local-...") antes de chamar o OneSignal
+    const { data: activeClientSubs } = await supabase
+      .from('push_subscriptions')
+      .select('id, player_id')
+      .eq('role', 'cliente')
+      .eq('ativo', true);
+
+    const malformedIds = (activeClientSubs || [])
+      .filter((s) => !s.player_id || !UUID_REGEX.test(s.player_id))
+      .map((s) => s.id);
+
+    if (malformedIds.length > 0) {
+      await supabase
+        .from('push_subscriptions')
+        .update({ ativo: false, updated_at: new Date().toISOString() })
+        .in('id', malformedIds);
+    }
+
+    let result = await sendPush({
       role: 'cliente',
       title: cleanTitle,
       message: cleanMessage,
@@ -232,6 +251,23 @@ export function usePushNotificationSettings() {
       data: { type: 'broadcast' },
       eventKey: 'manual_broadcast',
     });
+
+    // Se o OneSignal apontou IDs inválidos (e desativou-os na primeira tentativa), tenta reenviar 1 vez para os válidos
+    if (!result.ok && result.invalidIds && result.invalidIds.length > 0) {
+      await supabase
+        .from('push_subscriptions')
+        .update({ ativo: false, updated_at: new Date().toISOString() })
+        .in('player_id', result.invalidIds);
+
+      result = await sendPush({
+        role: 'cliente',
+        title: cleanTitle,
+        message: cleanMessage,
+        url: cleanUrl,
+        data: { type: 'broadcast' },
+        eventKey: 'manual_broadcast',
+      });
+    }
 
     if (!result.ok) {
       toast.error(

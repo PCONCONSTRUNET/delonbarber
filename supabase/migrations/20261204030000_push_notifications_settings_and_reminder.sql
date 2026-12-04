@@ -94,6 +94,12 @@ CREATE TRIGGER trg_reset_appointment_reminder_on_reschedule
   FOR EACH ROW
   EXECUTE FUNCTION public.reset_appointment_reminder_on_reschedule();
 
+-- Desativa eventuais player_ids sintéticos inválidos (ex: 'local-...') que bloqueiam lotes do OneSignal
+UPDATE public.push_subscriptions
+SET ativo = false, updated_at = now()
+WHERE ativo = true
+  AND player_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
+
 -- 4. RPC segura para contar dispositivos ativos inscritos por papel (Admin, Barbeiro, Cliente)
 CREATE OR REPLACE FUNCTION public.get_push_subscription_counts()
 RETURNS TABLE (
@@ -117,7 +123,8 @@ BEGIN
     COUNT(DISTINCT CASE WHEN ps.role = 'barber' THEN ps.player_id END)::INT AS barber_count,
     COUNT(DISTINCT CASE WHEN ps.role = 'cliente' THEN ps.player_id END)::INT AS client_count
   FROM public.push_subscriptions ps
-  WHERE ps.ativo = true;
+  WHERE ps.ativo = true
+    AND ps.player_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 END;
 $$;
 
@@ -331,7 +338,7 @@ BEGIN
         'user_id', rec.user_id,
         'title', v_title,
         'message', v_msg,
-        'url', '/cliente',
+        'url', 'https://delonbarber.com/cliente',
         'data', jsonb_build_object('type', 'appointment_reminder_1h', 'appointment_id', rec.id)
       ),
       timeout_milliseconds := 5000
