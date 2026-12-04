@@ -158,6 +158,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
     initStartedRef.current = true;
 
     const setup = async () => {
+      setLoading(true);
       try {
         if (isInPreviewIframe()) {
           updateSharedPushState({ supported: false });
@@ -345,8 +346,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
 
       if (pid) {
         updateSharedPushState({ playerId: pid, subscribed: true });
-        // Não esperar o save — UI já pode liberar
-        saveSubscription(pid);
+        await saveSubscription(pid);
         console.log('[push] ✅ inscrição completa');
 
         // Welcome push 100% fire-and-forget
@@ -414,5 +414,5 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
     return () => window.removeEventListener('focus', syncPermission);
   }, [supported]);
 
-  return { supported, subscribed, permission, loading, playerId, enable, disable };
+  return { supported, subscribed, permission, loading, initialized, playerId, enable, disable };
 }

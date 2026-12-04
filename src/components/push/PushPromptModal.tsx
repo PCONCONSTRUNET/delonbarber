@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { clientSupabase } from '@/integrations/supabase/client';
 
-const STORAGE_KEY_PREFIX = 'push-prompt-dismissed-v2';
-const DELAY_MS = 1000;
+const SESSION_DISMISS_PREFIX = 'push-prompt-dismissed-session';
+const DELAY_MS = 800;
 
 interface Props {
   excludePaths?: string[];
@@ -24,7 +24,7 @@ export function PushPromptModal({
     location.pathname.toLowerCase().startsWith(p)
   );
 
-  const { supported, permission, subscribed, loading, enable } = usePushNotifications({
+  const { supported, permission, subscribed, loading, initialized, enable } = usePushNotifications({
     role: 'cliente',
     userId,
     autoInit: !isExcludedPath,
@@ -38,9 +38,17 @@ export function PushPromptModal({
       setAuthChecked(true);
     });
 
-    const { data: sub } = clientSupabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = clientSupabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-      setUserId(session?.user?.id ?? null);
+      const nextUid = session?.user?.id ?? null;
+      if (event === 'SIGNED_IN' && nextUid) {
+        try {
+          sessionStorage.removeItem(`${SESSION_DISMISS_PREFIX}:${nextUid}`);
+        } catch {
+          /* noop */
+        }
+      }
+      setUserId(nextUid);
       setAuthChecked(true);
     });
 
@@ -55,24 +63,32 @@ export function PushPromptModal({
       setOpen(false);
       return;
     }
-    if (loading || !supported) return;
+    if (!initialized || loading || !supported) return;
     if (subscribed) {
       setOpen(false);
       return;
     }
     if (permission === 'denied') return;
 
-    const storageKey = `${STORAGE_KEY_PREFIX}:${userId}`;
-    if (localStorage.getItem(storageKey)) return;
+    try {
+      const storageKey = `${SESSION_DISMISS_PREFIX}:${userId}`;
+      if (sessionStorage.getItem(storageKey)) return;
+    } catch {
+      /* noop */
+    }
 
     const t = setTimeout(() => setOpen(true), DELAY_MS);
     return () => clearTimeout(t);
-  }, [authChecked, userId, isExcludedPath, loading, supported, subscribed, permission]);
+  }, [authChecked, userId, isExcludedPath, initialized, loading, supported, subscribed, permission]);
 
   const dismiss = () => {
     setClosing(true);
     if (userId) {
-      localStorage.setItem(`${STORAGE_KEY_PREFIX}:${userId}`, String(Date.now()));
+      try {
+        sessionStorage.setItem(`${SESSION_DISMISS_PREFIX}:${userId}`, String(Date.now()));
+      } catch {
+        /* noop */
+      }
     }
     setTimeout(() => {
       setOpen(false);
@@ -84,7 +100,11 @@ export function PushPromptModal({
     const ok = await enable();
     if (ok) {
       if (userId) {
-        localStorage.setItem(`${STORAGE_KEY_PREFIX}:${userId}`, String(Date.now()));
+        try {
+          sessionStorage.setItem(`${SESSION_DISMISS_PREFIX}:${userId}`, String(Date.now()));
+        } catch {
+          /* noop */
+        }
       }
       toast.success('Notificações ativadas com sucesso!');
       setClosing(true);
