@@ -38,11 +38,12 @@ export function PushToggle({ role, userId, variant = 'default' }: PushToggleProp
         return;
       }
       console.log('[test push] result:', data);
-      const sent = (data as any)?.sent ?? 0;
+      const resultData = data as { sent?: number; reason?: string } | null;
+      const sent = resultData?.sent ?? 0;
       if (sent > 0) {
         toast.success(`Enviado para ${sent} dispositivo(s). Aguarde alguns segundos.`, { duration: 6000 });
       } else {
-        toast.warning(`Nenhum dispositivo recebeu. Motivo: ${(data as any)?.reason ?? 'desconhecido'}`, { duration: 6000 });
+        toast.warning(`Nenhum dispositivo recebeu. Motivo: ${resultData?.reason ?? 'desconhecido'}`, { duration: 6000 });
       }
     } catch (err) {
       console.error('[test push] threw:', err);
@@ -58,15 +59,28 @@ export function PushToggle({ role, userId, variant = 'default' }: PushToggleProp
       if (ok) toast.success('Notificações desativadas');
       else toast.error('Erro ao desativar notificações');
     } else {
-      if (permission === 'denied') {
-        toast.error('Permissão negada. Libere notificações nas configurações do navegador/celular.', {
-          duration: 7000,
-        });
+      const livePermission =
+        'Notification' in window ? Notification.permission : permission;
+      if (livePermission === 'denied') {
+        toast.error(
+          'Permissão bloqueada pelo navegador. Clique no ícone ao lado do endereço do site (barra superior) e libere Notificações → Permitir.',
+          { duration: 9000 }
+        );
         return;
       }
       const ok = await enable();
       if (ok) toast.success('Notificações ativadas com sucesso!');
-      else toast.error('Não foi possível ativar. Verifique as permissões.');
+      else {
+        const afterPerm = 'Notification' in window ? Notification.permission : permission;
+        if (afterPerm === 'denied') {
+          toast.error(
+            'Permissão bloqueada pelo navegador. Libere Notificações → Permitir nas configurações do site na barra de endereço.',
+            { duration: 9000 }
+          );
+        } else {
+          toast.error('Não foi possível ativar. Verifique as permissões do navegador.');
+        }
+      }
     }
   };
 
@@ -89,7 +103,7 @@ export function PushToggle({ role, userId, variant = 'default' }: PushToggleProp
       let dbError: string | null = null;
 
       if (pidToCheck) {
-        const { data, error } = await (supabase as any)
+        const { data, error } = await supabase
           .from('push_subscriptions')
           .select('player_id, ativo, user_id, role')
           .eq('player_id', pidToCheck)
@@ -98,7 +112,7 @@ export function PushToggle({ role, userId, variant = 'default' }: PushToggleProp
         else dbRow = data;
       }
 
-      const { count: totalCount } = await (supabase as any)
+      const { count: totalCount } = await supabase
         .from('push_subscriptions')
         .select('*', { count: 'exact', head: true })
         .eq('role', role)
@@ -227,6 +241,18 @@ export function PushToggle({ role, userId, variant = 'default' }: PushToggleProp
         )}
         Testar inscrição (diagnóstico)
       </Button>
+
+      {!subscribed && permission === 'denied' && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200/90 space-y-1">
+          <p className="font-semibold text-amber-300">Notificações bloqueadas neste navegador</p>
+          <p>
+            No computador, clique no ícone de configurações/cadeado ao lado de{' '}
+            <code className="px-1 py-0.5 rounded bg-black/30">{window.location.hostname}</code>{' '}
+            na barra de endereço, mude <strong>Notificações</strong> para <strong>Permitir</strong>{' '}
+            e clique em <strong>Ativar notificações</strong> novamente.
+          </p>
+        </div>
+      )}
 
       {diagInfo && (
         <pre className="rounded-xl border border-border bg-muted/40 p-3 text-[11px] leading-relaxed text-muted-foreground whitespace-pre-wrap break-all font-mono">

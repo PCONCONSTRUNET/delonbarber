@@ -127,6 +127,22 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
         setSupported(true);
         setPermission(Notification.permission);
 
+        // Sincroniza em tempo real se o usuário desbloquear notificações nas configurações do navegador (PC/Celular)
+        if ('permissions' in navigator && typeof navigator.permissions.query === 'function') {
+          navigator.permissions
+            .query({ name: 'notifications' as PermissionName })
+            .then((permStatus) => {
+              permStatus.onchange = () => {
+                if ('Notification' in window) {
+                  setPermission(Notification.permission);
+                }
+              };
+            })
+            .catch(() => {
+              /* noop */
+            });
+        }
+
         const { data, error } = await supabase.functions.invoke('onesignal-config');
         if (error || !data?.appId) {
           console.error('[push] config error', error);
@@ -169,7 +185,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
           language: navigator.language,
         };
 
-        const { error } = await (supabase as any)
+        const { error } = await supabase
           .from('push_subscriptions')
           .upsert(
             {
@@ -212,19 +228,35 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
         setInitialized(true);
       }
 
-      if ('Notification' in window && Notification.permission === 'denied') {
-        setPermission('denied');
-        return false;
+      if ('Notification' in window) {
+        const livePerm = Notification.permission;
+        setPermission(livePerm);
+        if (livePerm === 'denied') {
+          return false;
+        }
       }
 
-      // PASSO 1: Pedir permissão. NÃO esperamos o await — disparamos a chamada
-      // mas resolvemos rápido via Notification.permission (atualiza assim que o usuário toca).
-      OneSignal.Notifications.requestPermission().catch(() => {/* noop */});
+      // PASSO 1: Pedir permissão via OneSignal e garantir fallback nativo para navegadores Desktop
+      if ('Notification' in window && Notification.permission === 'default') {
+        try {
+          await OneSignal.Notifications.requestPermission();
+        } catch {
+          /* noop */
+        }
 
-      // PASSO 2: Aguardar permissão (poll rápido — 50ms)
+        if (Notification.permission === 'default') {
+          try {
+            await Notification.requestPermission();
+          } catch {
+            /* noop */
+          }
+        }
+      }
+
+      // PASSO 2: Aguardar permissão (poll rápido — 50ms, até 20s caso o usuário demore para responder no PC)
       const waitForPermission = async (): Promise<NotificationPermission> => {
         const start = Date.now();
-        while (Date.now() - start < 8000) {
+        while (Date.now() - start < 20000) {
           const p = 'Notification' in window ? Notification.permission : 'default';
           if (p !== 'default') return p;
           await new Promise((r) => setTimeout(r, 50));
@@ -235,7 +267,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
       setPermission(perm);
 
       if (perm !== 'granted') {
-        console.warn('[push] permissão não concedida');
+        console.warn('[push] permissão não concedida:', perm);
         return false;
       }
 
@@ -292,7 +324,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
       setLoading(true);
       await OneSignal.User.PushSubscription.optOut();
       if (playerId) {
-        await (supabase as any)
+        await supabase
           .from('push_subscriptions')
           .update({ ativo: false, updated_at: new Date().toISOString() })
           .eq('player_id', playerId);
@@ -306,6 +338,18 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
       setLoading(false);
     }
   }, [initialized, playerId]);
+
+  // Atualiza estado de permissão quando a janela recupera foco (ex.: usuário mudou permissão nas configurações do Chrome)
+  useEffect(() => {
+    if (!supported) return;
+    const syncPermission = () => {
+      if ('Notification' in window) {
+        setPermission(Notification.permission);
+      }
+    };
+    window.addEventListener('focus', syncPermission);
+    return () => window.removeEventListener('focus', syncPermission);
+  }, [supported]);
 
   return { supported, subscribed, permission, loading, playerId, enable, disable };
 }
