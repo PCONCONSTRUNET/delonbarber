@@ -21,9 +21,9 @@ const Historico = lazy(() => import("./pages/Historico"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 // Admin and Barber Panel remain eagerly loaded (unchanged behavior)
-import { AdminDashboard, AdminAgenda, AdminClientes, AdminBarbeiros, AdminServicos, AdminFinanceiro, AdminManualBooking, AdminPacotes, AdminAvaliacoes, AdminFidelidade } from "./pages/Admin";
+import { AdminDashboard, AdminAgenda, AdminHorarios, AdminClientes, AdminBarbeiros, AdminServicos, AdminFinanceiro, AdminManualBooking, AdminPacotes, AdminAvaliacoes, AdminFidelidade } from "./pages/Admin";
 import AdminLogin from "./pages/AdminLogin";
-import { BarberDashboard, BarberAgenda, BarberClientes, BarberFinanceiro, BarberManualBooking } from "./pages/BarberPanel";
+import { BarberDashboard, BarberAgenda, BarberHorarios, BarberClientes, BarberFinanceiro, BarberManualBooking } from "./pages/BarberPanel";
 import BarberLogin from "./pages/BarberLogin";
 
 const queryClient = new QueryClient({
@@ -78,6 +78,7 @@ const App = () => {
                 <Route path="/pacotes" element={<Suspense fallback={<RouteFallback />}><Pacotes /></Suspense>} />
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/agenda" element={<AdminAgenda />} />
+                <Route path="/admin/horarios" element={<AdminHorarios />} />
                 <Route path="/admin/clientes" element={<AdminClientes />} />
                 <Route path="/admin/barbeiros" element={<AdminBarbeiros />} />
                 <Route path="/admin/servicos" element={<AdminServicos />} />
@@ -89,12 +90,14 @@ const App = () => {
                 <Route path="/barber/login" element={<BarberLogin />} />
                 <Route path="/barber" element={<BarberDashboard />} />
                 <Route path="/barber/agenda" element={<BarberAgenda />} />
+                <Route path="/barber/horarios" element={<BarberHorarios />} />
                 <Route path="/barber/clientes" element={<BarberClientes />} />
                 <Route path="/barber/financeiro" element={<BarberFinanceiro />} />
                 <Route path="/barber/agendamento-manual" element={<BarberManualBooking />} />
                 <Route path="/barbeiro/login" element={<BarberLogin />} />
                 <Route path="/barbeiro" element={<BarberDashboard />} />
                 <Route path="/barbeiro/agenda" element={<BarberAgenda />} />
+                <Route path="/barbeiro/horarios" element={<BarberHorarios />} />
                 <Route path="/barbeiro/clientes" element={<BarberClientes />} />
                 <Route path="/barbeiro/financeiro" element={<BarberFinanceiro />} />
                 <Route path="/barbeiro/agendamento-manual" element={<BarberManualBooking />} />

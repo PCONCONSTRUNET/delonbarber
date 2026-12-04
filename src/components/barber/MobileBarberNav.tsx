@@ -8,6 +8,7 @@ import {
   CalendarPlus,
   LogOut,
   Scissors,
+  Clock,
 } from 'lucide-react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -105,6 +106,20 @@ export function MobileBarberNav({ barber }: MobileBarberNavProps) {
                 <SheetTitle className="text-left font-display">Mais opções</SheetTitle>
               </SheetHeader>
               <div className="grid grid-cols-2 gap-3 pb-6">
+                <NavLink
+                  to={`${basePath}/horarios`}
+                  onClick={() => setMoreOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex items-center gap-3 p-4 rounded-2xl border transition-all',
+                      isActive ? 'bg-primary/10 border-primary/30 text-primary' : 'border-border hover:bg-muted/50'
+                    )
+                  }
+                >
+                  <Clock className="h-6 w-6" />
+                  <span className="font-medium text-sm">Horários</span>
+                </NavLink>
+
                 <NavLink
                   to={`${basePath}/agendamento-manual`}
                   onClick={() => setMoreOpen(false)}

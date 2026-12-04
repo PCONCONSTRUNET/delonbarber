@@ -27,6 +27,8 @@ import { SubscriberBlockedDatesManager } from '@/components/admin/SubscriberBloc
 import { BlockedSlotsManager } from '@/components/admin/BlockedSlotsManager';
 import { CalendarSubscription } from '@/components/admin/CalendarSubscription';
 import { BusinessHoursManager } from '@/components/admin/BusinessHoursManager';
+import { HolidaysAgendaView } from '@/components/admin/HolidaysAgendaView';
+import { HorariosHub } from '@/components/admin/HorariosHub';
 import { BarbersManager } from '@/components/admin/BarbersManager';
 import { BarberFinancialReport } from '@/components/admin/BarberFinancialReport';
 import { RatingsManager } from '@/components/admin/RatingsManager';
@@ -195,6 +197,7 @@ export function AdminAgenda() {
               <TabsTrigger value="agendamentos" className="text-xs px-2.5 whitespace-nowrap">Agenda</TabsTrigger>
               <TabsTrigger value="horarios" className="text-xs px-2.5 whitespace-nowrap">Bloquear</TabsTrigger>
               <TabsTrigger value="config" className="text-xs px-2.5 whitespace-nowrap">Horários</TabsTrigger>
+              <TabsTrigger value="feriados" className="text-xs px-2.5 whitespace-nowrap">Feriados</TabsTrigger>
               <TabsTrigger value="personalizado" className="text-xs px-2.5 whitespace-nowrap">Personalizado</TabsTrigger>
               <TabsTrigger value="vip-bloqueios" className="text-xs px-2.5 whitespace-nowrap">Bloq. VIP</TabsTrigger>
             </TabsList>
@@ -319,6 +322,12 @@ export function AdminAgenda() {
         <TabsContent value="config" className="mt-0">
           <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
             <BusinessHoursManager onSaved={refreshBusinessHours} defaultBarberId={selectedBarberId} />
+          </ScrollArea>
+        </TabsContent>
+
+        <TabsContent value="feriados" className="mt-0">
+          <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
+            <HolidaysAgendaView defaultBarberId={selectedBarberId} />
           </ScrollArea>
         </TabsContent>
 
@@ -678,6 +687,19 @@ export function AdminFidelidade() {
     <AdminLayout>
       <h1 className="font-display text-2xl md:text-3xl font-bold mb-4 md:mb-6">Programa de Fidelidade</h1>
       <LoyaltyManager />
+    </AdminLayout>
+  );
+}
+
+export function AdminHorarios() {
+  const { isAdmin, loading: adminLoading } = useIsAdmin();
+
+  if (adminLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
+  if (!isAdmin) return <Navigate to="/admin/login" replace />;
+
+  return (
+    <AdminLayout>
+      <HorariosHub />
     </AdminLayout>
   );
 }

@@ -8,6 +8,7 @@ import {
   CalendarPlus,
   ExternalLink,
   Scissors,
+  Clock,
 } from 'lucide-react';
 import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -21,6 +22,7 @@ import { Barber, getBarberBasePath } from '@/hooks/useBarbers';
 const menuDefs = [
   { icon: LayoutDashboard, label: 'Dashboard', suffix: '' },
   { icon: Calendar, label: 'Minha Agenda', suffix: '/agenda' },
+  { icon: Clock, label: 'Horários', suffix: '/horarios' },
   { icon: Users, label: 'Meus Clientes', suffix: '/clientes' },
   { icon: DollarSign, label: 'Financeiro', suffix: '/financeiro' },
   { icon: CalendarPlus, label: 'Agendamento manual', suffix: '/agendamento-manual' },

@@ -12,6 +12,7 @@ import {
   Star,
   Gift,
   UserCog,
+  Clock,
 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -23,6 +24,7 @@ import { AdminNotificationBell } from './AdminNotificationBell';
 const menuItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/admin' },
   { icon: Calendar, label: 'Agenda', path: '/admin/agenda' },
+  { icon: Clock, label: 'Horários', path: '/admin/horarios' },
   { icon: Users, label: 'Clientes', path: '/admin/clientes' },
   { icon: UserCog, label: 'Barbeiros', path: '/admin/barbeiros' },
   { icon: Scissors, label: 'Serviços', path: '/admin/servicos' },

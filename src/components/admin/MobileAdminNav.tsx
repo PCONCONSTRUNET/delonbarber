@@ -10,6 +10,7 @@ import {
   Gift,
   ExternalLink,
   UserCog,
+  Clock,
 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -27,6 +28,7 @@ const mainItems = [
 ];
 
 const moreItems = [
+  { icon: Clock, label: 'Horários', path: '/admin/horarios' },
   { icon: UserCog, label: 'Barbeiros', path: '/admin/barbeiros' },
   { icon: Scissors, label: 'Serviços', path: '/admin/servicos' },
   { icon: Crown, label: 'Pacotes', path: '/admin/pacotes' },

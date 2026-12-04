@@ -18,6 +18,8 @@ import { ManualBooking } from '@/components/admin/ManualBooking';
 import { BlockedSlotsManager } from '@/components/admin/BlockedSlotsManager';
 import { CalendarSubscription } from '@/components/admin/CalendarSubscription';
 import { BusinessHoursManager } from '@/components/admin/BusinessHoursManager';
+import { HolidaysAgendaView } from '@/components/admin/HolidaysAgendaView';
+import { HorariosHub } from '@/components/admin/HorariosHub';
 import { SpecialScheduleManager } from '@/components/admin/SpecialScheduleManager';
 import { SubscriberBlockedDatesManager } from '@/components/admin/SubscriberBlockedDatesManager';
 import { PushToggle } from '@/components/push/PushToggle';
@@ -293,6 +295,7 @@ function BarberAgendaContent({ barber }: { barber: Barber }) {
               <TabsTrigger value="agendamentos" className="text-xs px-2.5 whitespace-nowrap">Agenda</TabsTrigger>
               <TabsTrigger value="horarios" className="text-xs px-2.5 whitespace-nowrap">Bloquear</TabsTrigger>
               <TabsTrigger value="config" className="text-xs px-2.5 whitespace-nowrap">Horários</TabsTrigger>
+              <TabsTrigger value="feriados" className="text-xs px-2.5 whitespace-nowrap">Feriados</TabsTrigger>
               <TabsTrigger value="personalizado" className="text-xs px-2.5 whitespace-nowrap">Personalizado</TabsTrigger>
               <TabsTrigger value="vip-bloqueios" className="text-xs px-2.5 whitespace-nowrap">Bloq. VIP</TabsTrigger>
             </TabsList>
@@ -379,6 +382,12 @@ function BarberAgendaContent({ barber }: { barber: Barber }) {
         <TabsContent value="config" className="mt-0">
           <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
             <BusinessHoursManager fixedBarberId={barber.id} onSaved={refreshBusinessHours} />
+          </ScrollArea>
+        </TabsContent>
+
+        <TabsContent value="feriados" className="mt-0">
+          <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
+            <HolidaysAgendaView fixedBarberId={barber.id} />
           </ScrollArea>
         </TabsContent>
 
@@ -537,6 +546,25 @@ export function BarberManualBooking() {
         Agendamento Manual
       </h1>
       <ManualBooking fixedBarberId={barber.id} />
+    </BarberLayout>
+  );
+}
+
+export function BarberHorarios() {
+  const { barber, loading: barberLoading } = useMyBarber();
+
+  if (barberLoading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <Loader2 className="animate-spin" />
+      </div>
+    );
+  }
+  if (!barber) return <BarberLoginRedirect />;
+
+  return (
+    <BarberLayout barber={barber}>
+      <HorariosHub fixedBarberId={barber.id} />
     </BarberLayout>
   );
 }
