@@ -13,6 +13,7 @@ import {
   Gift,
   UserCog,
   Clock,
+  BellRing,
 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -30,6 +31,7 @@ const menuItems = [
   { icon: Scissors, label: 'Serviços', path: '/admin/servicos' },
   { icon: Crown, label: 'Pacotes', path: '/admin/pacotes' },
   { icon: Gift, label: 'Fidelidade', path: '/admin/fidelidade' },
+  { icon: BellRing, label: 'Notificações', path: '/admin/notificacoes' },
   { icon: Star, label: 'Avaliações', path: '/admin/avaliacoes' },
   { icon: DollarSign, label: 'Financeiro', path: '/admin/financeiro' },
   { icon: CalendarPlus, label: 'Agendamento manual', path: '/admin/agendamento-manual' },

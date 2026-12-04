@@ -176,7 +176,8 @@ const Perfil = () => {
       notifyAdmin(
         '❌ Agendamento Cancelado',
         `Cliente cancelou o agendamento de ${dateStr} às ${cancelled.appointment_time.slice(0, 5)}`,
-        '/admin/agenda'
+        '/admin/agenda',
+        'admin_cancelled_appointment'
       );
     }
 

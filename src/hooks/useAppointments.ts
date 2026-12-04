@@ -776,14 +776,16 @@ export function useAppointments() {
       notifyAdmin(
         '❌ Agendamento Cancelado',
         `Cliente cancelou o horário de ${dateStr} às ${cancelledApt.appointment_time.slice(0, 5)}`,
-        '/admin/agenda'
+        '/admin/agenda',
+        'admin_cancelled_appointment'
       );
       if (cancelledApt.barber?.user_id) {
         notifyBarber(
           cancelledApt.barber.user_id,
           '❌ Agendamento Cancelado',
           `Cliente cancelou o horário de ${dateStr} às ${cancelledApt.appointment_time.slice(0, 5)}`,
-          '/barbeiro/agenda'
+          '/barbeiro/agenda',
+          'admin_cancelled_appointment'
         );
       }
     }

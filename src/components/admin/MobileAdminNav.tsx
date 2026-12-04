@@ -11,6 +11,7 @@ import {
   ExternalLink,
   UserCog,
   Clock,
+  BellRing,
 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
@@ -29,6 +30,7 @@ const mainItems = [
 
 const moreItems = [
   { icon: Clock, label: 'Horários', path: '/admin/horarios' },
+  { icon: BellRing, label: 'Notificações', path: '/admin/notificacoes' },
   { icon: UserCog, label: 'Barbeiros', path: '/admin/barbeiros' },
   { icon: Scissors, label: 'Serviços', path: '/admin/servicos' },
   { icon: Crown, label: 'Pacotes', path: '/admin/pacotes' },

@@ -21,7 +21,7 @@ const Historico = lazy(() => import("./pages/Historico"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 // Admin and Barber Panel remain eagerly loaded (unchanged behavior)
-import { AdminDashboard, AdminAgenda, AdminHorarios, AdminClientes, AdminBarbeiros, AdminServicos, AdminFinanceiro, AdminManualBooking, AdminPacotes, AdminAvaliacoes, AdminFidelidade } from "./pages/Admin";
+import { AdminDashboard, AdminAgenda, AdminHorarios, AdminNotificacoes, AdminClientes, AdminBarbeiros, AdminServicos, AdminFinanceiro, AdminManualBooking, AdminPacotes, AdminAvaliacoes, AdminFidelidade } from "./pages/Admin";
 import AdminLogin from "./pages/AdminLogin";
 import { BarberDashboard, BarberAgenda, BarberHorarios, BarberClientes, BarberFinanceiro, BarberManualBooking } from "./pages/BarberPanel";
 import BarberLogin from "./pages/BarberLogin";
@@ -79,6 +79,7 @@ const App = () => {
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/agenda" element={<AdminAgenda />} />
                 <Route path="/admin/horarios" element={<AdminHorarios />} />
+                <Route path="/admin/notificacoes" element={<AdminNotificacoes />} />
                 <Route path="/admin/clientes" element={<AdminClientes />} />
                 <Route path="/admin/barbeiros" element={<AdminBarbeiros />} />
                 <Route path="/admin/servicos" element={<AdminServicos />} />

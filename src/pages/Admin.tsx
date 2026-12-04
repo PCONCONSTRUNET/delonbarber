@@ -29,6 +29,7 @@ import { CalendarSubscription } from '@/components/admin/CalendarSubscription';
 import { BusinessHoursManager } from '@/components/admin/BusinessHoursManager';
 import { HolidaysAgendaView } from '@/components/admin/HolidaysAgendaView';
 import { HorariosHub } from '@/components/admin/HorariosHub';
+import { PushNotificationsManager } from '@/components/admin/PushNotificationsManager';
 import { BarbersManager } from '@/components/admin/BarbersManager';
 import { BarberFinancialReport } from '@/components/admin/BarberFinancialReport';
 import { RatingsManager } from '@/components/admin/RatingsManager';
@@ -700,6 +701,19 @@ export function AdminHorarios() {
   return (
     <AdminLayout>
       <HorariosHub />
+    </AdminLayout>
+  );
+}
+
+export function AdminNotificacoes() {
+  const { isAdmin, loading: adminLoading } = useIsAdmin();
+
+  if (adminLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
+  if (!isAdmin) return <Navigate to="/admin/login" replace />;
+
+  return (
+    <AdminLayout>
+      <PushNotificationsManager />
     </AdminLayout>
   );
 }

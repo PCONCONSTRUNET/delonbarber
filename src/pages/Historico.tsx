@@ -97,14 +97,16 @@ export default function Historico() {
       notifyAdmin(
         '❌ Agendamento Cancelado',
         `Cliente cancelou o agendamento de ${dateStr} às ${cancelled.appointment_time.slice(0, 5)}`,
-        '/admin/agenda'
+        '/admin/agenda',
+        'admin_cancelled_appointment'
       );
       if (cancelled.barber?.user_id) {
         notifyBarber(
           cancelled.barber.user_id,
           '❌ Agendamento Cancelado',
           `Cliente cancelou o agendamento de ${dateStr} às ${cancelled.appointment_time.slice(0, 5)}`,
-          '/barbeiro/agenda'
+          '/barbeiro/agenda',
+          'admin_cancelled_appointment'
         );
       }
     }

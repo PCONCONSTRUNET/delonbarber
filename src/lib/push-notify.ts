@@ -1,23 +1,146 @@
 import { supabase } from '@/integrations/supabase/client';
 
-interface SendPushArgs {
+export type PushEventKey =
+  | 'admin_new_appointment'
+  | 'admin_cancelled_appointment'
+  | 'admin_payment_confirmed'
+  | 'client_appointment_cancelled'
+  | 'client_payment_confirmed'
+  | 'manual_broadcast'
+  | 'test';
+
+export interface PushNotificationSettingsSnapshot {
+  admin_enabled: boolean;
+  admin_new_appointment: boolean;
+  admin_cancelled_appointment: boolean;
+  admin_payment_confirmed: boolean;
+  client_enabled: boolean;
+  client_reminder_1h: boolean;
+  client_appointment_cancelled: boolean;
+  client_payment_confirmed: boolean;
+}
+
+export interface SendPushArgs {
   role: 'admin' | 'cliente' | 'barber';
   title: string;
   message: string;
   user_id?: string;
   url?: string;
   data?: Record<string, unknown>;
+  eventKey?: PushEventKey;
+}
+
+export interface SendPushResult {
+  ok: boolean;
+  sent: number;
+  skipped?: boolean;
+  reason?: string;
+  error?: string;
+}
+
+const DEFAULT_SETTINGS: PushNotificationSettingsSnapshot = {
+  admin_enabled: true,
+  admin_new_appointment: true,
+  admin_cancelled_appointment: true,
+  admin_payment_confirmed: true,
+  client_enabled: true,
+  client_reminder_1h: true,
+  client_appointment_cancelled: true,
+  client_payment_confirmed: true,
+};
+
+let settingsCache: { value: PushNotificationSettingsSnapshot; expiresAt: number } | null = null;
+
+export function invalidatePushSettingsCache(): void {
+  settingsCache = null;
+}
+
+async function getSettingsCached(): Promise<PushNotificationSettingsSnapshot> {
+  if (settingsCache && Date.now() < settingsCache.expiresAt) {
+    return settingsCache.value;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('push_notification_settings')
+      .select(
+        'admin_enabled, admin_new_appointment, admin_cancelled_appointment, admin_payment_confirmed, client_enabled, client_reminder_1h, client_appointment_cancelled, client_payment_confirmed'
+      )
+      .eq('singleton_key', 'default')
+      .maybeSingle();
+
+    if (error || !data) {
+      return DEFAULT_SETTINGS;
+    }
+
+    const value: PushNotificationSettingsSnapshot = {
+      admin_enabled: Boolean(data.admin_enabled),
+      admin_new_appointment: Boolean(data.admin_new_appointment),
+      admin_cancelled_appointment: Boolean(data.admin_cancelled_appointment),
+      admin_payment_confirmed: Boolean(data.admin_payment_confirmed),
+      client_enabled: Boolean(data.client_enabled),
+      client_reminder_1h: Boolean(data.client_reminder_1h),
+      client_appointment_cancelled: Boolean(data.client_appointment_cancelled),
+      client_payment_confirmed: Boolean(data.client_payment_confirmed),
+    };
+    settingsCache = { value, expiresAt: Date.now() + 15_000 };
+    return value;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function isEventAllowed(
+  settings: PushNotificationSettingsSnapshot,
+  role: 'admin' | 'cliente' | 'barber',
+  eventKey?: PushEventKey
+): boolean {
+  if (eventKey === 'test' || eventKey === 'manual_broadcast') {
+    return true;
+  }
+
+  if (role === 'admin' || role === 'barber') {
+    if (!settings.admin_enabled) return false;
+    if (eventKey === 'admin_new_appointment') return settings.admin_new_appointment;
+    if (eventKey === 'admin_cancelled_appointment') return settings.admin_cancelled_appointment;
+    if (eventKey === 'admin_payment_confirmed') return settings.admin_payment_confirmed;
+    return true;
+  }
+
+  if (role === 'cliente') {
+    if (!settings.client_enabled) return false;
+    if (eventKey === 'client_appointment_cancelled') return settings.client_appointment_cancelled;
+    if (eventKey === 'client_payment_confirmed') return settings.client_payment_confirmed;
+    return true;
+  }
+
+  return true;
 }
 
 /**
- * Dispara push via edge function send-push (OneSignal).
- * Fire-and-forget: erros são logados mas nunca lançados.
+ * Dispara push via edge function send-push (OneSignal), respeitando as regras configuradas no Admin.
  */
-export async function sendPush(args: SendPushArgs): Promise<void> {
+export async function sendPush(args: SendPushArgs): Promise<SendPushResult> {
   try {
-    const { error } = await supabase.functions.invoke('send-push', { body: args });
-    if (error) console.error('[sendPush] error:', error);
+    const settings = await getSettingsCached();
+    if (!isEventAllowed(settings, args.role, args.eventKey)) {
+      return { ok: true, sent: 0, skipped: true, reason: 'Desativado nas configurações de push' };
+    }
+
+    const { eventKey: _ignoredEventKey, ...payload } = args;
+    const { data, error } = await supabase.functions.invoke('send-push', { body: payload });
+    if (error) {
+      console.error('[sendPush] error:', error);
+      return { ok: false, sent: 0, error: error.message };
+    }
+
+    return {
+      ok: Boolean((data as { ok?: boolean } | null)?.ok ?? true),
+      sent: Number((data as { sent?: number } | null)?.sent ?? 0),
+      reason: (data as { reason?: string } | null)?.reason,
+    };
   } catch (err) {
     console.error('[sendPush] threw:', err);
+    return { ok: false, sent: 0, error: err instanceof Error ? err.message : String(err) };
   }
 }

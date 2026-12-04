@@ -263,7 +263,8 @@ export function useAdminAppointments(barberId?: string | null) {
         notifyAdm(
           '❌ Agendamento Cancelado',
           `Agendamento de ${apt.appointment_date} às ${apt.appointment_time?.slice(0, 5)} cancelado.`,
-          '/admin/agenda'
+          '/admin/agenda',
+          'admin_cancelled_appointment'
         );
         if (apt.user_id) {
           sendPush({
@@ -272,6 +273,7 @@ export function useAdminAppointments(barberId?: string | null) {
             title: '❌ Agendamento Cancelado',
             message: `Seu agendamento de ${apt.appointment_date} às ${apt.appointment_time?.slice(0, 5)} foi cancelado.`,
             url: '/perfil',
+            eventKey: 'client_appointment_cancelled',
           });
         }
       }
@@ -309,12 +311,14 @@ export function useAdminAppointments(barberId?: string | null) {
           title: '💳 Pagamento Confirmado',
           message: `Recebemos seu pagamento de R$ ${Number(apt.total_price || 0).toFixed(2)}. Obrigado!`,
           url: '/perfil',
+          eventKey: 'client_payment_confirmed',
         });
         sendPush({
           role: 'admin',
           title: '💰 Novo Pagamento',
           message: `Pagamento de R$ ${Number(apt.total_price || 0).toFixed(2)} confirmado.`,
           url: '/admin/financeiro',
+          eventKey: 'admin_payment_confirmed',
         });
       }
     }

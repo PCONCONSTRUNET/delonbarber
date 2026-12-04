@@ -66,6 +66,7 @@ export type Database = {
           payment_date: string | null
           payment_method: string | null
           payment_status: string | null
+          reminder_1h_sent_at: string | null
           status: Database["public"]["Enums"]["appointment_status"] | null
           total_duration: number | null
           total_price: number | null
@@ -87,6 +88,7 @@ export type Database = {
           payment_date?: string | null
           payment_method?: string | null
           payment_status?: string | null
+          reminder_1h_sent_at?: string | null
           status?: Database["public"]["Enums"]["appointment_status"] | null
           total_duration?: number | null
           total_price?: number | null
@@ -108,6 +110,7 @@ export type Database = {
           payment_date?: string | null
           payment_method?: string | null
           payment_status?: string | null
+          reminder_1h_sent_at?: string | null
           status?: Database["public"]["Enums"]["appointment_status"] | null
           total_duration?: number | null
           total_price?: number | null
@@ -900,6 +903,90 @@ export type Database = {
         }
         Relationships: []
       }
+      push_broadcast_logs: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          message: string
+          sent_count: number
+          target_url: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          message: string
+          sent_count?: number
+          target_url?: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          message?: string
+          sent_count?: number
+          target_url?: string
+          title?: string
+        }
+        Relationships: []
+      }
+      push_notification_settings: {
+        Row: {
+          admin_cancelled_appointment: boolean
+          admin_enabled: boolean
+          admin_new_appointment: boolean
+          admin_payment_confirmed: boolean
+          client_appointment_cancelled: boolean
+          client_enabled: boolean
+          client_payment_confirmed: boolean
+          client_reminder_1h: boolean
+          created_at: string
+          id: string
+          reminder_message_template: string
+          reminder_minutes_before: number
+          reminder_title: string
+          singleton_key: string
+          updated_at: string
+        }
+        Insert: {
+          admin_cancelled_appointment?: boolean
+          admin_enabled?: boolean
+          admin_new_appointment?: boolean
+          admin_payment_confirmed?: boolean
+          client_appointment_cancelled?: boolean
+          client_enabled?: boolean
+          client_payment_confirmed?: boolean
+          client_reminder_1h?: boolean
+          created_at?: string
+          id?: string
+          reminder_message_template?: string
+          reminder_minutes_before?: number
+          reminder_title?: string
+          singleton_key?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_cancelled_appointment?: boolean
+          admin_enabled?: boolean
+          admin_new_appointment?: boolean
+          admin_payment_confirmed?: boolean
+          client_appointment_cancelled?: boolean
+          client_enabled?: boolean
+          client_payment_confirmed?: boolean
+          client_reminder_1h?: boolean
+          created_at?: string
+          id?: string
+          reminder_message_template?: string
+          reminder_minutes_before?: number
+          reminder_title?: string
+          singleton_key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       push_subscriptions: {
         Row: {
           ativo: boolean
@@ -1117,6 +1204,14 @@ export type Database = {
       get_my_barber_profile: {
         Args: never
         Returns: Database["public"]["Tables"]["barbers"]["Row"][]
+      }
+      get_push_subscription_counts: {
+        Args: never
+        Returns: {
+          admin_count: number
+          barber_count: number
+          client_count: number
+        }[]
       }
       get_subscription_availability: {
         Args: never
