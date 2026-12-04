@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <title>Delon Barber</title>
     <meta name="description" content="Delon Barber">
     <meta name="author" content="Lovable" />
@@ -19,10 +19,10 @@
         var manifestPath = isAdmin ? '/admin.webmanifest' : '/client.webmanifest';
         var appTitle = isAdmin ? 'Delon Admin' : 'Delon Barber';
         
-        // Update manifest link
+        // Update manifest link only when switching to /admin so client PWA keeps static manifest URL
         var link = document.getElementById('manifest-link');
-        if (link) {
-          link.href = manifestPath + '?v=' + Date.now();
+        if (link && isAdmin) {
+          link.href = manifestPath;
         }
         
         // Inject apple title
@@ -35,34 +35,53 @@
         if (isAdmin) document.title = appTitle;
 
         // ─── iOS Layout Fix (zoom hack) ────────────────────────────────────
-        // Resolve o bug dos 980px do iOS (PWA em cache ou "Request Desktop Website").
-        // Roda AQUI, antes do React existir, para evitar race condition com o
-        // reconciliador do React (que causava o crash "insertBefore" no WebKit).
-        try {
-          var ua = navigator.userAgent;
-          var isIOS = /iPad|iPhone|iPod/.test(ua) ||
-            (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        // Resolve o bug dos 980px / viewport reduzida no iOS PWA standalone.
+        // Roda no <head> e também revalida após o layout inicial do WKWebView,
+        // sempre alterando apenas documentElement/head (fora do #root do React).
+        var appliedZoomFactor = null;
+        function applyIOSLayoutFix() {
+          try {
+            if (appliedZoomFactor !== null) return;
+            var ua = navigator.userAgent || '';
+            var isIOS = /iPad|iPhone|iPod/.test(ua) ||
+              (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            if (!isIOS) return;
 
-          if (isIOS && window.innerWidth > 500 && window.screen.width < 500) {
-            var zoomFactor = window.innerWidth / window.screen.width;
+            var screenW = Math.min(window.screen.width || 0, window.screen.height || 9999);
+            var innerW = window.innerWidth || document.documentElement.clientWidth || 0;
 
-            // 1. Aplica o zoom nativo no HTML (preserva o scroll vertical)
-            document.documentElement.style.setProperty('zoom', String(zoomFactor), 'important');
+            if (screenW > 0 && screenW < 500 && innerW > Math.max(screenW + 40, 480)) {
+              var zoomFactor = innerW / screenW;
+              appliedZoomFactor = zoomFactor;
 
-            // 2. Corrige a altura (100dvh fica errada com zoom aplicado)
-            var correctedHeight = window.screen.height / zoomFactor;
+              // 1. Aplica o zoom nativo no HTML (preserva o scroll vertical)
+              document.documentElement.style.setProperty('zoom', String(zoomFactor), 'important');
 
-            var style = document.createElement('style');
-            style.id = 'ios-zoom-fix';
-            style.textContent = [
-              '.min-h-\\5b 100dvh\\5d , .min-h-screen, .min-h-\\5b 100vh\\5d  { min-height: ' + correctedHeight + 'px !important; }',
-              '.h-screen, .h-\\5b 100dvh\\5d  { height: ' + correctedHeight + 'px !important; }'
-            ].join('\n');
-            document.head.appendChild(style);
+              // 2. Corrige a altura (100dvh fica errada com zoom aplicado)
+              var correctedHeight = (window.screen.height || 844) / zoomFactor;
+
+              var style = document.getElementById('ios-zoom-fix');
+              if (!style) {
+                style = document.createElement('style');
+                style.id = 'ios-zoom-fix';
+                document.head.appendChild(style);
+              }
+              style.textContent = [
+                '.min-h-\\5b 100dvh\\5d , .min-h-screen, .min-h-\\5b 100vh\\5d  { min-height: ' + correctedHeight + 'px !important; }',
+                '.h-screen, .h-\\5b 100dvh\\5d  { height: ' + correctedHeight + 'px !important; }'
+              ].join('\n');
+            }
+          } catch (e) {
+            // Silently fail — layout may not be perfect but app will still load
           }
-        } catch (e) {
-          // Silently fail — layout may not be perfect but app will still load
         }
+
+        applyIOSLayoutFix();
+        window.addEventListener('DOMContentLoaded', applyIOSLayoutFix);
+        window.addEventListener('load', applyIOSLayoutFix);
+        window.addEventListener('pageshow', applyIOSLayoutFix);
+        setTimeout(applyIOSLayoutFix, 80);
+        setTimeout(applyIOSLayoutFix, 300);
       })();
     </script>
     <meta name="theme-color" content="#D62828" />
