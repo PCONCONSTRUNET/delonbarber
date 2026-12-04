@@ -18,10 +18,13 @@ import { ManualBooking } from '@/components/admin/ManualBooking';
 import { BlockedSlotsManager } from '@/components/admin/BlockedSlotsManager';
 import { CalendarSubscription } from '@/components/admin/CalendarSubscription';
 import { BusinessHoursManager } from '@/components/admin/BusinessHoursManager';
+import { SpecialScheduleManager } from '@/components/admin/SpecialScheduleManager';
+import { SubscriberBlockedDatesManager } from '@/components/admin/SubscriberBlockedDatesManager';
 import { PushToggle } from '@/components/push/PushToggle';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { useAdminAppointments, useAdminClients } from '@/hooks/useAdmin';
 import { useBusinessHours } from '@/hooks/useAppointments';
+import { useSpecialScheduleRules } from '@/hooks/useSpecialScheduleRules';
 import { useMyBarber, Barber, getBarberBasePath } from '@/hooks/useBarbers';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -270,6 +273,7 @@ function BarberAgendaContent({ barber }: { barber: Barber }) {
     fetchAppointments,
   } = useAdminAppointments(barber.id);
   const { businessHours, refreshBusinessHours } = useBusinessHours(barber.id);
+  const { getEffectiveDayHours } = useSpecialScheduleRules(barber.id);
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [activeTab, setActiveTab] = useState('agendamentos');
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -278,18 +282,21 @@ function BarberAgendaContent({ barber }: { barber: Barber }) {
 
   const dateStr = format(selectedDate, 'yyyy-MM-dd');
   const dayAppointments = appointments.filter((a) => a.appointment_date === dateStr);
-  const dayOfWeek = selectedDate.getDay();
-  const todayHours = businessHours.find((h) => h.day_of_week === dayOfWeek);
+  const todayHours = getEffectiveDayHours(selectedDate, businessHours);
 
   return (
     <BarberLayout barber={barber}>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="flex items-center justify-between gap-2 mb-4">
-          <TabsList className="grid grid-cols-3 h-9">
-            <TabsTrigger value="agendamentos" className="text-xs px-2">Agenda</TabsTrigger>
-            <TabsTrigger value="horarios" className="text-xs px-2">Bloquear</TabsTrigger>
-            <TabsTrigger value="config" className="text-xs px-2">Horários</TabsTrigger>
-          </TabsList>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div className="overflow-x-auto pb-1 sm:pb-0">
+            <TabsList className="inline-flex h-9 w-max">
+              <TabsTrigger value="agendamentos" className="text-xs px-2.5 whitespace-nowrap">Agenda</TabsTrigger>
+              <TabsTrigger value="horarios" className="text-xs px-2.5 whitespace-nowrap">Bloquear</TabsTrigger>
+              <TabsTrigger value="config" className="text-xs px-2.5 whitespace-nowrap">Horários</TabsTrigger>
+              <TabsTrigger value="personalizado" className="text-xs px-2.5 whitespace-nowrap">Personalizado</TabsTrigger>
+              <TabsTrigger value="vip-bloqueios" className="text-xs px-2.5 whitespace-nowrap">Bloq. VIP</TabsTrigger>
+            </TabsList>
+          </div>
 
           <div className="flex items-center gap-2">
             <Sheet open={calendarOpen} onOpenChange={setCalendarOpen}>
@@ -372,6 +379,18 @@ function BarberAgendaContent({ barber }: { barber: Barber }) {
         <TabsContent value="config" className="mt-0">
           <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
             <BusinessHoursManager fixedBarberId={barber.id} onSaved={refreshBusinessHours} />
+          </ScrollArea>
+        </TabsContent>
+
+        <TabsContent value="personalizado" className="mt-0">
+          <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
+            <SpecialScheduleManager fixedBarberId={barber.id} />
+          </ScrollArea>
+        </TabsContent>
+
+        <TabsContent value="vip-bloqueios" className="mt-0">
+          <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
+            <SubscriberBlockedDatesManager fixedBarberId={barber.id} />
           </ScrollArea>
         </TabsContent>
       </Tabs>

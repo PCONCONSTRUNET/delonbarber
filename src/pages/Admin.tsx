@@ -21,6 +21,9 @@ import { ManualBooking } from '@/components/admin/ManualBooking';
 import { PackageForm } from '@/components/admin/PackageForm';
 import { PackageList } from '@/components/admin/PackageList';
 import { ClientPackagesList } from '@/components/admin/ClientPackagesList';
+import { SubscriptionRulesManager } from '@/components/admin/SubscriptionRulesManager';
+import { SpecialScheduleManager } from '@/components/admin/SpecialScheduleManager';
+import { SubscriberBlockedDatesManager } from '@/components/admin/SubscriberBlockedDatesManager';
 import { BlockedSlotsManager } from '@/components/admin/BlockedSlotsManager';
 import { CalendarSubscription } from '@/components/admin/CalendarSubscription';
 import { BusinessHoursManager } from '@/components/admin/BusinessHoursManager';
@@ -34,6 +37,8 @@ import { useIsAdmin, useAdminAppointments, useAdminClients, useAdminServices, us
 import { useBarbers } from '@/hooks/useBarbers';
 import { useBusinessHours } from '@/hooks/useAppointments';
 import { useAdminPackages, useClientPackages } from '@/hooks/usePackages';
+import { useSubscriptionRules } from '@/hooks/useSubscriptionRules';
+import { useSpecialScheduleRules } from '@/hooks/useSpecialScheduleRules';
 import { useAdminNotifications } from '@/hooks/useNotifications';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -165,6 +170,7 @@ export function AdminAgenda() {
   const [externalCutOpen, setExternalCutOpen] = useState(false);
 
   const { businessHours, refreshBusinessHours } = useBusinessHours(selectedBarberId);
+  const { getEffectiveDayHours } = useSpecialScheduleRules(selectedBarberId);
 
   if (adminLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
   if (!isAdmin) return <Navigate to="/admin/login" replace />;
@@ -177,19 +183,22 @@ export function AdminAgenda() {
     ? appointments.filter((a) => a.barber_id === selectedBarberId)
     : appointments;
 
-  // Get business hours for the selected day (0=Sunday, 1=Monday, etc.)
-  const dayOfWeek = selectedDate.getDay();
-  const todayHours = businessHours.find(h => h.day_of_week === dayOfWeek);
+  // Get effective business hours for the selected day (custom date override or weekly schedule)
+  const todayHours = getEffectiveDayHours(selectedDate, businessHours);
 
   return (
     <AdminLayout>
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <TabsList className="grid grid-cols-3 h-9">
-            <TabsTrigger value="agendamentos" className="text-xs px-2">Agenda</TabsTrigger>
-            <TabsTrigger value="horarios" className="text-xs px-2">Bloquear</TabsTrigger>
-            <TabsTrigger value="config" className="text-xs px-2">Horários</TabsTrigger>
-          </TabsList>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div className="overflow-x-auto pb-1 sm:pb-0">
+            <TabsList className="inline-flex h-9 w-max">
+              <TabsTrigger value="agendamentos" className="text-xs px-2.5 whitespace-nowrap">Agenda</TabsTrigger>
+              <TabsTrigger value="horarios" className="text-xs px-2.5 whitespace-nowrap">Bloquear</TabsTrigger>
+              <TabsTrigger value="config" className="text-xs px-2.5 whitespace-nowrap">Horários</TabsTrigger>
+              <TabsTrigger value="personalizado" className="text-xs px-2.5 whitespace-nowrap">Personalizado</TabsTrigger>
+              <TabsTrigger value="vip-bloqueios" className="text-xs px-2.5 whitespace-nowrap">Bloq. VIP</TabsTrigger>
+            </TabsList>
+          </div>
           
           <div className="flex items-center gap-2">
             {/* Calendar button - opens sheet with full calendar */}
@@ -310,6 +319,18 @@ export function AdminAgenda() {
         <TabsContent value="config" className="mt-0">
           <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
             <BusinessHoursManager onSaved={refreshBusinessHours} defaultBarberId={selectedBarberId} />
+          </ScrollArea>
+        </TabsContent>
+
+        <TabsContent value="personalizado" className="mt-0">
+          <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
+            <SpecialScheduleManager defaultBarberId={selectedBarberId} />
+          </ScrollArea>
+        </TabsContent>
+
+        <TabsContent value="vip-bloqueios" className="mt-0">
+          <ScrollArea className="h-[calc(100vh-180px)] md:h-[calc(100vh-140px)]">
+            <SubscriberBlockedDatesManager defaultBarberId={selectedBarberId} />
           </ScrollArea>
         </TabsContent>
       </Tabs>
@@ -543,6 +564,7 @@ export function AdminPacotes() {
   const { isAdmin, loading: adminLoading } = useIsAdmin();
   const { packages, loading: packagesLoading, createPackage, updatePackage, deletePackage } = useAdminPackages();
   const { subscriptions, loading: subsLoading, addSubscription, confirmSubscription, cancelSubscription, deleteSubscription, registerUsage } = useClientPackages();
+  const { availability } = useSubscriptionRules();
   const { clients, loading: clientsLoading } = useAdminClients();
   const [showForm, setShowForm] = useState(false);
   const [selectedPackageId, setSelectedPackageId] = useState<string | undefined>();
@@ -574,9 +596,10 @@ export function AdminPacotes() {
       </div>
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-4 md:mb-6 h-10 md:h-11">
+        <TabsList className="grid w-full grid-cols-3 mb-4 md:mb-6 h-10 md:h-11">
           <TabsTrigger value="pacotes" className="text-xs md:text-sm">Pacotes</TabsTrigger>
           <TabsTrigger value="assinantes" className="text-xs md:text-sm">Assinantes</TabsTrigger>
+          <TabsTrigger value="regras" className="text-xs md:text-sm">Regras</TabsTrigger>
         </TabsList>
 
         <TabsContent value="pacotes">
@@ -601,6 +624,7 @@ export function AdminPacotes() {
               packages={activePackages}
               clients={clients}
               selectedPackageId={selectedPackageId}
+              availability={availability}
               onAddSubscription={addSubscription}
               onConfirmSubscription={confirmSubscription}
               onCancelSubscription={cancelSubscription}
@@ -608,6 +632,13 @@ export function AdminPacotes() {
               onRegisterUsage={registerUsage}
             />
           )}
+        </TabsContent>
+
+        <TabsContent value="regras">
+          <div className="space-y-6">
+            <SubscriptionRulesManager />
+            <SubscriberBlockedDatesManager />
+          </div>
         </TabsContent>
       </Tabs>
 

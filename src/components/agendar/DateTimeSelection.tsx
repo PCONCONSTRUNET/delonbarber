@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMyPackages } from '@/hooks/useMyPackages';
 import { useIsExclusiveClient } from '@/hooks/useExclusiveClients';
 import { useHolidays } from '@/hooks/useHolidays';
+import { useSpecialScheduleRules } from '@/hooks/useSpecialScheduleRules';
 import { getScheduleDaySummary, sanitizeLunchBreak } from '@/lib/businessHours';
 
 
@@ -39,6 +40,10 @@ export function DateTimeSelection({
   const { packages, hasActiveSubscription, loading: packagesLoading, fetchMyPackages } = useMyPackages();
   const { isExclusive: isExclusiveClient, loading: isExclusiveClientLoading } = useIsExclusiveClient();
   const { getBlockedHoliday, getMonthHolidays } = useHolidays(selectedBarberId);
+  const {
+    getEffectiveDayHours,
+    getSubscriberDateStatus,
+  } = useSpecialScheduleRules(selectedBarberId);
   const [displayMonth, setDisplayMonth] = useState<Date>(() => selectedDate || new Date());
   const [blockedWeekDates, setBlockedWeekDates] = useState<Date[]>([]);
   const [isVipBooking, setIsVipBooking] = useState(false);
@@ -289,19 +294,20 @@ export function DateTimeSelection({
 
   const selectedDayHours = useMemo(() => {
     if (!selectedDate) return null;
-    const dayOfWeek = selectedDate.getDay();
-    return businessHours.find(bh => bh.day_of_week === dayOfWeek) || null;
-  }, [selectedDate, businessHours]);
+    return getEffectiveDayHours(selectedDate, businessHours);
+  }, [selectedDate, businessHours, getEffectiveDayHours]);
 
-  // Generate available time slots based on business hours (excluding lunch break and holidays)
+  // Generate available time slots based on effective day hours (custom date override or weekly schedule)
   const availableSlots = useMemo(() => {
     if (!selectedDate || !selectedDayHours || !selectedDayHours.is_open) return [];
     if (getBlockedHoliday(selectedDate)) return [];
-    const dow = selectedDate.getDay();
-    if (
-      (dow === 6 && (isVipOrExclusiveClient || isVipAccessLoading)) ||
-      (dow === 0 && (isVipSubscriber || packagesLoading))
-    ) {
+    const subStatus = getSubscriberDateStatus({
+      date: selectedDate,
+      isVipSubscriber,
+      isExclusiveClient,
+      isVipAccessLoading,
+    });
+    if (subStatus.blocked) {
       return [];
     }
 
@@ -358,7 +364,7 @@ export function DateTimeSelection({
     }
 
     return slots;
-  }, [selectedDate, selectedDayHours, selectedServices, getBlockedHoliday, isVipOrExclusiveClient, isVipAccessLoading, isVipSubscriber, packagesLoading]);
+  }, [selectedDate, selectedDayHours, selectedServices, getBlockedHoliday, getSubscriberDateStatus, isExclusiveClient, isVipAccessLoading, isVipSubscriber]);
 
   // Check if a date is blocked due to VIP weekly limit
   const isDateBlockedByVip = (date: Date): boolean => {
@@ -367,42 +373,44 @@ export function DateTimeSelection({
     );
   };
 
-  // Disable days that are closed OR holiday OR blocked by VIP weekly limit OR Saturday/weekend for VIP/exclusive clients
+  // Disable days that are closed OR holiday OR blocked by VIP weekly limit OR blocked for VIP subscribers
   const disabledDays = (date: Date) => {
-    const dayOfWeek = date.getDay();
-    const dayHours = businessHours.find(bh => bh.day_of_week === dayOfWeek);
+    const dayHours = getEffectiveDayHours(date, businessHours);
     const isPast = date < new Date(new Date().setHours(0, 0, 0, 0));
     const isBlockedByVipLimit = isDateBlockedByVip(date);
     const isHolidayBlocked = Boolean(getBlockedHoliday(date));
-    // Saturday (6) is blocked for VIP subscribers and exclusive clients, or while loading to prevent race conditions.
-    // Sunday (0) is also blocked for VIP subscribers so only configured weekdays (Mon-Fri / Tue-Fri) remain available.
-    const isSaturdayRestricted = dayOfWeek === 6 && (isVipOrExclusiveClient || isVipAccessLoading);
-    const isSundayRestrictedForVip = dayOfWeek === 0 && (isVipSubscriber || packagesLoading);
+    const subStatus = getSubscriberDateStatus({
+      date,
+      isVipSubscriber,
+      isExclusiveClient,
+      isVipAccessLoading,
+    });
 
     return (
       isPast ||
       !dayHours?.is_open ||
       isHolidayBlocked ||
       isBlockedByVipLimit ||
-      isSaturdayRestricted ||
-      isSundayRestrictedForVip
+      subStatus.blocked
     );
   };
 
-  // Clear selectedDate if it becomes restricted (e.g. holiday or Saturday when VIP status finishes loading)
+  // Clear selectedDate if it becomes restricted (e.g. holiday, closed custom day, or VIP blocked date)
   useEffect(() => {
     if (!selectedDate || isVipAccessLoading) return;
-    const dow = selectedDate.getDay();
-    const dayHours = businessHours.find(bh => bh.day_of_week === dow);
-    const restrictedByVip =
-      (dow === 6 && isVipOrExclusiveClient) ||
-      (dow === 0 && isVipSubscriber);
+    const dayHours = getEffectiveDayHours(selectedDate, businessHours);
+    const subStatus = getSubscriberDateStatus({
+      date: selectedDate,
+      isVipSubscriber,
+      isExclusiveClient,
+      isVipAccessLoading,
+    });
     const isHolidayBlocked = Boolean(getBlockedHoliday(selectedDate));
     const isInBlockedWeek = blockedWeekDates.some(
       (blockedDate) => blockedDate.toDateString() === selectedDate.toDateString()
     );
     if (
-      restrictedByVip ||
+      subStatus.blocked ||
       isHolidayBlocked ||
       (businessHours.length > 0 && !dayHours?.is_open) ||
       isInBlockedWeek
@@ -412,9 +420,11 @@ export function DateTimeSelection({
   }, [
     selectedDate,
     isVipAccessLoading,
-    isVipOrExclusiveClient,
+    isExclusiveClient,
     isVipSubscriber,
     businessHours,
+    getEffectiveDayHours,
+    getSubscriberDateStatus,
     blockedWeekDates,
     getBlockedHoliday,
     onSelectDate,
@@ -599,16 +609,24 @@ export function DateTimeSelection({
             {format(selectedDate, "EEEE, dd 'de' MMMM", { locale: ptBR })}
           </p>
           {selectedDayHours?.is_open && (
-            <p className="text-xs text-muted-foreground">
-              Atendimento: {formatTime(selectedDayHours.open_time)} às {formatTime(selectedDayHours.close_time)}
-              {(() => {
-                const cleanLunch = sanitizeLunchBreak(selectedDayHours.lunch_start, selectedDayHours.lunch_end);
-                if (cleanLunch.lunch_start && cleanLunch.lunch_end) {
-                  return ` · Intervalo: ${formatTime(cleanLunch.lunch_start)} às ${formatTime(cleanLunch.lunch_end)}`;
-                }
-                return '';
-              })()}
-            </p>
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">
+                Atendimento: {formatTime(selectedDayHours.open_time)} às {formatTime(selectedDayHours.close_time)}
+                {(() => {
+                  const cleanLunch = sanitizeLunchBreak(selectedDayHours.lunch_start, selectedDayHours.lunch_end);
+                  if (cleanLunch.lunch_start && cleanLunch.lunch_end) {
+                    return ` · Intervalo: ${formatTime(cleanLunch.lunch_start)} às ${formatTime(cleanLunch.lunch_end)}`;
+                  }
+                  return '';
+                })()}
+              </p>
+              {selectedDayHours.isCustom && (
+                <p className="text-[11px] font-medium text-primary">
+                  Horário especial nesta data
+                  {selectedDayHours.customReason ? ` — ${selectedDayHours.customReason}` : ''}
+                </p>
+              )}
+            </div>
           )}
         </motion.div>
       )}

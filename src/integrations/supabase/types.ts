@@ -287,6 +287,59 @@ export type Database = {
           },
         ]
       }
+      custom_day_schedules: {
+        Row: {
+          barber_id: string | null
+          close_time: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_open: boolean
+          lunch_end: string | null
+          lunch_start: string | null
+          open_time: string
+          reason: string | null
+          schedule_date: string
+          updated_at: string
+        }
+        Insert: {
+          barber_id?: string | null
+          close_time?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_open?: boolean
+          lunch_end?: string | null
+          lunch_start?: string | null
+          open_time?: string
+          reason?: string | null
+          schedule_date: string
+          updated_at?: string
+        }
+        Update: {
+          barber_id?: string | null
+          close_time?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_open?: boolean
+          lunch_end?: string | null
+          lunch_start?: string | null
+          open_time?: string
+          reason?: string | null
+          schedule_date?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "custom_day_schedules_barber_id_fkey"
+            columns: ["barber_id"]
+            isOneToOne: false
+            referencedRelation: "barbers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_notes: {
         Row: {
           admin_id: string | null
@@ -949,6 +1002,77 @@ export type Database = {
         }
         Relationships: []
       }
+      subscriber_blocked_dates: {
+        Row: {
+          barber_id: string | null
+          blocked_date: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_blocked: boolean
+          reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          barber_id?: string | null
+          blocked_date: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_blocked?: boolean
+          reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          barber_id?: string | null
+          blocked_date?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_blocked?: boolean
+          reason?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriber_blocked_dates_barber_id_fkey"
+            columns: ["barber_id"]
+            isOneToOne: false
+            referencedRelation: "barbers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_rules: {
+        Row: {
+          created_at: string
+          full_message: string | null
+          id: string
+          limit_enabled: boolean
+          max_active_subscriptions: number | null
+          singleton_key: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          full_message?: string | null
+          id?: string
+          limit_enabled?: boolean
+          max_active_subscriptions?: number | null
+          singleton_key?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          full_message?: string | null
+          id?: string
+          limit_enabled?: boolean
+          max_active_subscriptions?: number | null
+          singleton_key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string | null
@@ -993,6 +1117,17 @@ export type Database = {
       get_my_barber_profile: {
         Args: never
         Returns: Database["public"]["Tables"]["barbers"]["Row"][]
+      }
+      get_subscription_availability: {
+        Args: never
+        Returns: {
+          active_count: number
+          full_message: string
+          is_full: boolean
+          limit_enabled: boolean
+          max_active_subscriptions: number | null
+          remaining_slots: number | null
+        }[]
       }
       has_role: {
         Args: {

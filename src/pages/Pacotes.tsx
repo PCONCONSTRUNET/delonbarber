@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Crown, Check, ArrowLeft, Star, Clock, Loader2, Gift, CheckCircle, QrCode, ChevronDown, ChevronUp } from 'lucide-react';
+import { Crown, Check, ArrowLeft, Star, Clock, Loader2, Gift, CheckCircle, QrCode, ChevronDown, ChevronUp, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
@@ -21,6 +21,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useBarbers } from '@/hooks/useBarbers';
 import { invalidateMyPackagesCache } from '@/hooks/useMyPackages';
+import { useSubscriptionRules, fetchSubscriptionAvailabilitySafe } from '@/hooks/useSubscriptionRules';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { User } from '@supabase/supabase-js';
@@ -122,6 +123,7 @@ const Pacotes = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { barbers } = useBarbers();
+  const { availability, invalidate: invalidateAvailability, refetch: refetchAvailability } = useSubscriptionRules();
   const [user, setUser] = useState<User | null>(null);
   const [packages, setPackages] = useState<PackageWithBenefits[]>([]);
   const [loading, setLoading] = useState(true);
@@ -192,6 +194,14 @@ const Pacotes = () => {
       navigate('/login');
       return;
     }
+    if (availability.isFull) {
+      toast({
+        title: availability.fullMessage,
+        description: 'Todas as vagas para assinatura estão preenchidas no momento.',
+        variant: 'destructive',
+      });
+      return;
+    }
     // Se houver apenas 1 barbeiro ativo, pré-seleciona; se houver mais de 1, pede para o cliente escolher
     setSelectedBarberId(barbers.length === 1 ? barbers[0].id : '');
     setConfirmDialog({ open: true, package: pkg });
@@ -215,6 +225,19 @@ const Pacotes = () => {
     setSubscribing(pkg.id);
 
     try {
+      // Revalida disponibilidade em tempo real no servidor antes de confirmar
+      const latestAvailability = await fetchSubscriptionAvailabilitySafe();
+      if (latestAvailability.isFull) {
+        invalidateAvailability();
+        refetchAvailability();
+        toast({
+          title: latestAvailability.fullMessage,
+          description: 'Todas as vagas de assinatura já foram preenchidas.',
+          variant: 'destructive',
+        });
+        return;
+      }
+
       const startDate = format(new Date(), 'yyyy-MM-dd');
       const endDate = format(addDays(new Date(), pkg.duration_days), 'yyyy-MM-dd');
 
@@ -230,13 +253,25 @@ const Pacotes = () => {
 
       if (error) {
         console.error('Error subscribing:', error);
-        toast({
-          title: "Erro",
-          description: "Não foi possível realizar a assinatura. Tente novamente.",
-          variant: "destructive",
-        });
+        const msg = error.message || '';
+        if (msg.includes('SUBSCRIPTION_LIMIT_REACHED')) {
+          invalidateAvailability();
+          refetchAvailability();
+          toast({
+            title: latestAvailability.fullMessage || 'Sem vagas no momento',
+            description: 'O limite máximo de assinaturas ativas foi atingido.',
+            variant: 'destructive',
+          });
+        } else {
+          toast({
+            title: "Erro",
+            description: "Não foi possível realizar a assinatura. Tente novamente.",
+            variant: "destructive",
+          });
+        }
       } else {
         invalidateMyPackagesCache();
+        invalidateAvailability();
         // Show success modal
         setPaymentModal({
           open: true,
@@ -305,11 +340,32 @@ const Pacotes = () => {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="text-center mb-6 sm:mb-8"
+          className="text-center mb-6 sm:mb-8 space-y-3"
         >
           <p className="text-muted-foreground text-sm sm:text-base">
             Assine e economize com nossos pacotes exclusivos
           </p>
+          {availability.isFull ? (
+            <div className="p-3.5 rounded-xl bg-destructive/15 border border-destructive/40 text-left flex items-start gap-3">
+              <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-semibold text-destructive">
+                  {availability.fullMessage}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  No momento atingimos o limite de {availability.maxActiveSubscriptions} assinaturas ativas. Assim que uma vaga liberar, você poderá assinar por aqui.
+                </p>
+              </div>
+            </div>
+          ) : availability.limitEnabled && availability.remainingSlots !== null && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 border border-primary/30 text-xs font-medium text-primary">
+              <span>
+                {availability.remainingSlots === 1
+                  ? 'Última vaga disponível para assinatura!'
+                  : `${availability.remainingSlots} vagas disponíveis para assinatura`}
+              </span>
+            </div>
+          )}
         </motion.div>
 
         {/* No packages message */}
@@ -459,15 +515,17 @@ const Pacotes = () => {
 
                 <Button
                   onClick={() => handleSubscribeClick(pkg)}
-                  className={`w-full relative z-20 ${isPopular ? 'glow-effect' : ''}`}
-                  variant={isPopular ? 'default' : 'outline'}
-                  disabled={subscribing === pkg.id}
+                  className={`w-full relative z-20 ${isPopular && !availability.isFull ? 'glow-effect' : ''}`}
+                  variant={availability.isFull ? 'secondary' : isPopular ? 'default' : 'outline'}
+                  disabled={subscribing === pkg.id || availability.isFull}
                 >
                   {subscribing === pkg.id ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                       Processando...
                     </>
+                  ) : availability.isFull ? (
+                    availability.fullMessage
                   ) : (
                     'Assinar Pacote'
                   )}

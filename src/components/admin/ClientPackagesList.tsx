@@ -11,6 +11,7 @@ import { Calendar, XCircle, Plus, Search, Scissors, Check, Trash2, CheckCircle }
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { ClientPackage } from '@/hooks/usePackages';
+import { SubscriptionAvailability } from '@/hooks/useSubscriptionRules';
 import { useBarbers } from '@/hooks/useBarbers';
 
 interface Package {
@@ -31,6 +32,7 @@ interface ClientPackagesListProps {
   packages: Package[];
   clients: Client[];
   selectedPackageId?: string;
+  availability?: SubscriptionAvailability;
   onAddSubscription: (userId: string, packageId: string, startDate: string, barberId?: string | null) => Promise<boolean>;
   onConfirmSubscription?: (id: string) => Promise<boolean>;
   onCancelSubscription: (id: string) => Promise<boolean>;
@@ -43,6 +45,7 @@ export function ClientPackagesList({
   packages,
   clients,
   selectedPackageId,
+  availability,
   onAddSubscription,
   onConfirmSubscription,
   onCancelSubscription,
@@ -147,6 +150,26 @@ export function ClientPackagesList({
 
   return (
     <div className="space-y-4">
+      {availability?.limitEnabled && availability.maxActiveSubscriptions !== null && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-muted/40 border border-border/60 text-xs sm:text-sm">
+          <span className="text-muted-foreground">
+            Vagas de assinatura:{' '}
+            <strong className="text-foreground">
+              {availability.activeCount} / {availability.maxActiveSubscriptions} ativas
+            </strong>
+          </span>
+          {availability.isFull ? (
+            <Badge variant="destructive" className="text-xs">
+              {availability.fullMessage}
+            </Badge>
+          ) : (
+            <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs">
+              {availability.remainingSlots} vaga(s) restante(s)
+            </Badge>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

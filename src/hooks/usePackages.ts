@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { addDays, format } from 'date-fns';
@@ -285,6 +286,11 @@ export function useClientPackages() {
   const [subscriptions, setSubscriptions] = useState<ClientPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  function invalidateAvailability() {
+    queryClient.invalidateQueries({ queryKey: ['subscription', 'availability'] });
+  }
 
   async function fetchSubscriptions() {
     setLoading(true);
@@ -427,11 +433,21 @@ export function useClientPackages() {
     });
 
     if (error) {
-      toast({ title: 'Erro', description: 'Não foi possível adicionar assinatura.', variant: 'destructive' });
+      const msg = error.message || '';
+      if (msg.includes('SUBSCRIPTION_LIMIT_REACHED')) {
+        toast({
+          title: 'Limite atingido',
+          description: 'O limite geral de assinaturas ativas já foi atingido. Aumente o limite na aba Regras para adicionar.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({ title: 'Erro', description: 'Não foi possível adicionar assinatura.', variant: 'destructive' });
+      }
       return false;
     }
 
     toast({ title: 'Assinatura adicionada!' });
+    invalidateAvailability();
     fetchSubscriptions();
     return true;
   }
@@ -448,6 +464,7 @@ export function useClientPackages() {
     }
 
     toast({ title: 'Assinatura cancelada!' });
+    invalidateAvailability();
     fetchSubscriptions();
     return true;
   }
@@ -459,11 +476,21 @@ export function useClientPackages() {
       .eq('id', id);
 
     if (error) {
-      toast({ title: 'Erro', description: 'Não foi possível confirmar.', variant: 'destructive' });
+      const msg = error.message || '';
+      if (msg.includes('SUBSCRIPTION_LIMIT_REACHED')) {
+        toast({
+          title: 'Limite atingido',
+          description: 'O limite geral de assinaturas ativas já foi atingido. Libere uma vaga ou aumente o limite na aba Regras.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({ title: 'Erro', description: 'Não foi possível confirmar.', variant: 'destructive' });
+      }
       return false;
     }
 
     toast({ title: 'Assinatura confirmada!' });
+    invalidateAvailability();
     fetchSubscriptions();
     return true;
   }
@@ -487,6 +514,7 @@ export function useClientPackages() {
     }
 
     toast({ title: 'Assinatura excluída!' });
+    invalidateAvailability();
     fetchSubscriptions();
     return true;
   }

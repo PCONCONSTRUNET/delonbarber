@@ -7,6 +7,7 @@ import { invalidateMyPackagesCache } from '@/hooks/useMyPackages';
 import { BusinessHourRow, normalizeAndSyncBusinessHours, resolveBusinessHoursForBarber } from '@/lib/businessHours';
 import { fetchHolidayRecordsSafe } from '@/hooks/useHolidays';
 import { getBlockedHolidayForDate } from '@/lib/holidays';
+import { fetchSubscriberBlockedDatesSafe, isDateBlockedForSubscriber } from '@/hooks/useSpecialScheduleRules';
 
 
 export interface Service {
@@ -221,7 +222,7 @@ export function useAppointments() {
     const appointmentDateStr = format(appointmentDate, 'yyyy-MM-dd');
     const todayStr = format(new Date(), 'yyyy-MM-dd');
 
-    const [packagesRes, exclusiveRes, holidaysRes, barberRes] = await Promise.all([
+    const [packagesRes, exclusiveRes, holidaysRes, barberRes, subscriberBlockedDates] = await Promise.all([
       supabase
         .from('client_packages')
         .select('id, package_id, barber_id, start_date, end_date, packages:package_id(type)')
@@ -237,6 +238,7 @@ export function useAppointments() {
       barberId
         ? supabase.from('barbers').select('*').eq('id', barberId).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      fetchSubscriberBlockedDatesSafe(),
     ]);
 
     const autoBlockNational = (barberRes.data as any)?.auto_block_holidays !== false;
@@ -264,15 +266,20 @@ export function useAppointments() {
 
     const hasAnyActiveVipPackage = (rawActivePackages || []).length > 0;
     const isExclusiveClient = Boolean(exclusiveRes.data && !exclusiveRes.error);
-    const appointmentDow = appointmentDate.getDay();
+    const subscriberDateStatus = isDateBlockedForSubscriber({
+      date: appointmentDateStr,
+      blockedDates: subscriberBlockedDates,
+      barberId: barberId ?? null,
+      isVipSubscriber: hasAnyActiveVipPackage,
+      isExclusiveClient,
+    });
 
-    if (
-      (appointmentDow === 6 && (hasAnyActiveVipPackage || isExclusiveClient)) ||
-      (appointmentDow === 0 && hasAnyActiveVipPackage)
-    ) {
+    if (subscriberDateStatus.blocked) {
       toast({
-        title: "Dia indisponível para plano VIP",
-        description: "Clientes com assinatura VIP não podem agendar aos sábados. Escolha um dia útil disponível conforme o painel.",
+        title: subscriberDateStatus.source === 'date_rule'
+          ? "Dia bloqueado para assinantes"
+          : "Dia indisponível para plano VIP",
+        description: subscriberDateStatus.reason || "Clientes com assinatura VIP não podem agendar nesta data.",
         variant: "destructive"
       });
       return null;
@@ -593,6 +600,12 @@ export function useAppointments() {
         toast({
           title: "🎌 Feriado — Sem atendimento",
           description: "Não há atendimento neste feriado. Por favor, escolha outra data.",
+          variant: "destructive"
+        });
+      } else if (msg.includes('VIP_DATE_BLOCKED')) {
+        toast({
+          title: "⚠️ Data bloqueada para assinantes",
+          description: "O atendimento para assinantes VIP está bloqueado nesta data específica.",
           variant: "destructive"
         });
       } else if (msg.includes('VIP_SATURDAY_BLOCKED')) {

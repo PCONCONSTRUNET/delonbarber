@@ -19,6 +19,7 @@ import {
 } from '@/lib/businessHours';
 import { useBarbers } from '@/hooks/useBarbers';
 import { useHolidays } from '@/hooks/useHolidays';
+import { useSpecialScheduleRules } from '@/hooks/useSpecialScheduleRules';
 
 interface BlockedSlot {
   id: string;
@@ -68,6 +69,7 @@ export function BlockedSlotsManager({ fixedBarberId, defaultBarberId }: BlockedS
     setHolidayBlockedState,
   } = useHolidays(activeBarberId);
   const selectedHoliday = useMemo(() => resolveHoliday(selectedDate), [resolveHoliday, selectedDate]);
+  const { getEffectiveDayHours } = useSpecialScheduleRules(activeBarberId);
 
   useEffect(() => {
     fetchBusinessHours();
@@ -143,8 +145,7 @@ export function BlockedSlotsManager({ fixedBarberId, defaultBarberId }: BlockedS
   };
 
   const generateTimeSlots = () => {
-    const dayOfWeek = selectedDate.getDay();
-    const hours = businessHours.find((h) => h.day_of_week === dayOfWeek);
+    const hours = getEffectiveDayHours(selectedDate, businessHours);
 
     if (!hours || !hours.is_open) return [];
 
@@ -281,8 +282,7 @@ export function BlockedSlotsManager({ fixedBarberId, defaultBarberId }: BlockedS
   };
 
   const timeSlots = generateTimeSlots();
-  const dayOfWeek = selectedDate.getDay();
-  const todayHours = businessHours.find((h) => h.day_of_week === dayOfWeek);
+  const todayHours = getEffectiveDayHours(selectedDate, businessHours);
 
   return (
     <div className="space-y-4">
