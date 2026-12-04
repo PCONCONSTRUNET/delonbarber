@@ -1,57 +1,49 @@
 import { useEffect, useState } from 'react';
 import { Bell, X, Sparkles } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
+import { toast } from 'sonner';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
-import { supabase } from '@/integrations/supabase/client';
+import { clientSupabase } from '@/integrations/supabase/client';
 
-const STORAGE_KEY = 'push-prompt-asked-v1';
-const DELAY_MS = 1500;
+const STORAGE_KEY_PREFIX = 'push-prompt-dismissed-v2';
+const DELAY_MS = 1000;
 
 interface Props {
   excludePaths?: string[];
 }
 
-export function PushPromptModal({ excludePaths = ['/admin', '/login'] }: Props) {
+export function PushPromptModal({
+  excludePaths = ['/admin', '/barber', '/barbeiro', '/login'],
+}: Props) {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const location = useLocation();
-  const shouldInitPush = !excludePaths.some((p) => location.pathname.startsWith(p));
+  const isExcludedPath = excludePaths.some((p) =>
+    location.pathname.toLowerCase().startsWith(p)
+  );
 
   const { supported, permission, subscribed, loading, enable } = usePushNotifications({
     role: 'cliente',
     userId,
-    autoInit: shouldInitPush,
+    autoInit: !isExcludedPath,
   });
 
   useEffect(() => {
     let mounted = true;
-    const check = async (sessionUserId?: string | null) => {
+    clientSupabase.auth.getSession().then(({ data: { session } }) => {
       if (!mounted) return;
-      const uid = sessionUserId ?? null;
-      setUserId(uid);
-      if (uid) {
-        const { data: roles } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', uid)
-          .eq('role', 'admin');
-        if (mounted) setIsAdmin((roles?.length ?? 0) > 0);
-      } else {
-        setIsAdmin(false);
-      }
+      setUserId(session?.user?.id ?? null);
       setAuthChecked(true);
-    };
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      void check(session?.user?.id ?? null);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setTimeout(() => {
-        void check(session?.user?.id ?? null);
-      }, 0);
+
+    const { data: sub } = clientSupabase.auth.onAuthStateChange((_event, session) => {
+      if (!mounted) return;
+      setUserId(session?.user?.id ?? null);
+      setAuthChecked(true);
     });
+
     return () => {
       mounted = false;
       sub.subscription.unsubscribe();
@@ -59,22 +51,29 @@ export function PushPromptModal({ excludePaths = ['/admin', '/login'] }: Props) 
   }, []);
 
   useEffect(() => {
-    if (!authChecked) return;
-    if (!userId) return;
-    if (isAdmin) return;
-    if (excludePaths.some((p) => location.pathname.startsWith(p))) return;
-    if (localStorage.getItem(STORAGE_KEY)) return;
-    if (!supported) return;
-    if (permission === 'granted' || permission === 'denied') return;
-    if (subscribed) return;
+    if (!authChecked || !userId || isExcludedPath) {
+      setOpen(false);
+      return;
+    }
+    if (loading || !supported) return;
+    if (subscribed) {
+      setOpen(false);
+      return;
+    }
+    if (permission === 'denied') return;
+
+    const storageKey = `${STORAGE_KEY_PREFIX}:${userId}`;
+    if (localStorage.getItem(storageKey)) return;
 
     const t = setTimeout(() => setOpen(true), DELAY_MS);
     return () => clearTimeout(t);
-  }, [authChecked, userId, isAdmin, supported, permission, subscribed, location.pathname, excludePaths]);
+  }, [authChecked, userId, isExcludedPath, loading, supported, subscribed, permission]);
 
   const dismiss = () => {
     setClosing(true);
-    localStorage.setItem(STORAGE_KEY, String(Date.now()));
+    if (userId) {
+      localStorage.setItem(`${STORAGE_KEY_PREFIX}:${userId}`, String(Date.now()));
+    }
     setTimeout(() => {
       setOpen(false);
       setClosing(false);
@@ -82,13 +81,29 @@ export function PushPromptModal({ excludePaths = ['/admin', '/login'] }: Props) 
   };
 
   const handleEnable = async () => {
-    await enable();
-    localStorage.setItem(STORAGE_KEY, String(Date.now()));
-    setClosing(true);
-    setTimeout(() => {
-      setOpen(false);
-      setClosing(false);
-    }, 200);
+    const ok = await enable();
+    if (ok) {
+      if (userId) {
+        localStorage.setItem(`${STORAGE_KEY_PREFIX}:${userId}`, String(Date.now()));
+      }
+      toast.success('Notificações ativadas com sucesso!');
+      setClosing(true);
+      setTimeout(() => {
+        setOpen(false);
+        setClosing(false);
+      }, 200);
+      return;
+    }
+
+    const livePerm = 'Notification' in window ? Notification.permission : permission;
+    if (livePerm === 'denied') {
+      toast.error(
+        'Notificações bloqueadas no navegador. Libere nas configurações do aparelho/navegador ou no seu Perfil.'
+      );
+      dismiss();
+    } else {
+      toast.error('Não foi possível ativar agora. Você pode tentar novamente no seu Perfil.');
+    }
   };
 
   if (!open) return null;
@@ -122,10 +137,10 @@ export function PushPromptModal({ excludePaths = ['/admin', '/login'] }: Props) 
           </div>
 
           <h2 className="text-base font-semibold text-foreground">
-            Receber lembretes do seu agendamento?
+            Ativar notificações no aplicativo?
           </h2>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Avisaremos sobre confirmações e lembretes — mesmo com o app fechado.
+            Receba lembretes 1 hora antes do seu agendamento, confirmações e promoções — mesmo com o app fechado.
           </p>
         </div>
 

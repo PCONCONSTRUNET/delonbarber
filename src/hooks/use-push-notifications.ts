@@ -12,6 +12,34 @@ interface UsePushOptions {
 
 let oneSignalInitPromise: Promise<void> | null = null;
 
+interface SharedPushState {
+  supported: boolean;
+  subscribed: boolean;
+  permission: NotificationPermission | 'default';
+  playerId: string | null;
+  initialized: boolean;
+}
+
+const sharedPushState: SharedPushState = {
+  supported: false,
+  subscribed: false,
+  permission:
+    typeof window !== 'undefined' && 'Notification' in window
+      ? Notification.permission
+      : 'default',
+  playerId: null,
+  initialized: false,
+};
+
+const stateListeners = new Set<(state: SharedPushState) => void>();
+let globalListenersAttached = false;
+
+function updateSharedPushState(patch: Partial<SharedPushState>) {
+  Object.assign(sharedPushState, patch);
+  const snapshot = { ...sharedPushState };
+  stateListeners.forEach((listener) => listener(snapshot));
+}
+
 function isInPreviewIframe(): boolean {
   try {
     const inIframe = window.self !== window.top;
@@ -92,16 +120,37 @@ function waitForPlayerId(timeoutMs = 12000): Promise<string | null> {
 }
 
 export function usePushNotifications({ role, userId, autoInit = true }: UsePushOptions) {
-  const [supported, setSupported] = useState(false);
-  const [subscribed, setSubscribed] = useState(false);
-  const [permission, setPermission] = useState<NotificationPermission | 'default'>('default');
-  const [loading, setLoading] = useState(true);
-  const [playerId, setPlayerId] = useState<string | null>(null);
-  const [initialized, setInitialized] = useState(false);
+  const [supported, setSupported] = useState(sharedPushState.supported);
+  const [subscribed, setSubscribed] = useState(sharedPushState.subscribed);
+  const [permission, setPermission] = useState<NotificationPermission | 'default'>(
+    sharedPushState.permission
+  );
+  const [loading, setLoading] = useState(!sharedPushState.initialized);
+  const [playerId, setPlayerId] = useState<string | null>(sharedPushState.playerId);
+  const [initialized, setInitialized] = useState(sharedPushState.initialized);
   const initStartedRef = useRef(false);
 
   useEffect(() => {
+    const sync = (next: SharedPushState) => {
+      setSupported(next.supported);
+      setSubscribed(next.subscribed);
+      setPermission(next.permission);
+      setPlayerId(next.playerId);
+      setInitialized(next.initialized);
+    };
+    stateListeners.add(sync);
+    sync({ ...sharedPushState });
+    return () => {
+      stateListeners.delete(sync);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!autoInit) {
+      setLoading(false);
+      return;
+    }
+    if (sharedPushState.initialized) {
       setLoading(false);
       return;
     }
@@ -111,7 +160,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
     const setup = async () => {
       try {
         if (isInPreviewIframe()) {
-          setSupported(false);
+          updateSharedPushState({ supported: false });
           setLoading(false);
           return;
         }
@@ -119,22 +168,28 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
         const hasNotificationAPI = 'Notification' in window;
         const hasServiceWorker = 'serviceWorker' in navigator;
         if (!hasNotificationAPI || !hasServiceWorker) {
-          setSupported(false);
+          updateSharedPushState({ supported: false });
           setLoading(false);
           return;
         }
 
-        setSupported(true);
-        setPermission(Notification.permission);
+        updateSharedPushState({
+          supported: true,
+          permission: Notification.permission,
+        });
 
         // Sincroniza em tempo real se o usuário desbloquear notificações nas configurações do navegador (PC/Celular)
-        if ('permissions' in navigator && typeof navigator.permissions.query === 'function') {
+        if (
+          !globalListenersAttached &&
+          'permissions' in navigator &&
+          typeof navigator.permissions.query === 'function'
+        ) {
           navigator.permissions
             .query({ name: 'notifications' as PermissionName })
             .then((permStatus) => {
               permStatus.onchange = () => {
                 if ('Notification' in window) {
-                  setPermission(Notification.permission);
+                  updateSharedPushState({ permission: Notification.permission });
                 }
               };
             })
@@ -151,21 +206,30 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
         }
 
         await initOneSignal(data.appId);
-        setInitialized(true);
 
         const isOptedIn = OneSignal.User?.PushSubscription?.optedIn ?? false;
         const id = OneSignal.User?.PushSubscription?.id ?? null;
-        setSubscribed(isOptedIn);
-        setPlayerId(id);
+        updateSharedPushState({
+          initialized: true,
+          subscribed: isOptedIn,
+          playerId: id,
+          permission: 'Notification' in window ? Notification.permission : 'default',
+        });
 
-        OneSignal.User?.PushSubscription?.addEventListener(
-          'change',
-          (event: { current: { optedIn: boolean; id: string | null } }) => {
-            console.log('[push] global change event:', event.current);
-            setSubscribed(event.current.optedIn);
-            setPlayerId(event.current.id);
-          }
-        );
+        if (!globalListenersAttached) {
+          globalListenersAttached = true;
+          OneSignal.User?.PushSubscription?.addEventListener(
+            'change',
+            (event: { current: { optedIn: boolean; id: string | null } }) => {
+              console.log('[push] global change event:', event.current);
+              updateSharedPushState({
+                subscribed: event.current.optedIn,
+                playerId: event.current.id,
+                permission: 'Notification' in window ? Notification.permission : 'default',
+              });
+            }
+          );
+        }
       } catch (err) {
         console.error('[push] setup error:', err);
       } finally {
@@ -209,28 +273,28 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
   );
 
   useEffect(() => {
-    if (!playerId || !initialized) return;
+    if (!playerId || !initialized || !subscribed) return;
     if (role === 'barber' && !userId) return;
     saveSubscription(playerId);
-  }, [playerId, userId, initialized, role, saveSubscription]);
+  }, [playerId, userId, initialized, subscribed, role, saveSubscription]);
 
   const enable = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     console.log('[push] enable() iniciado');
     try {
-      if (!initialized) {
+      if (!sharedPushState.initialized) {
         const { data, error: cfgErr } = await supabase.functions.invoke('onesignal-config');
         if (!data?.appId) {
           console.error('[push] appId vazio', cfgErr);
           return false;
         }
         await initOneSignal(data.appId);
-        setInitialized(true);
+        updateSharedPushState({ initialized: true });
       }
 
       if ('Notification' in window) {
         const livePerm = Notification.permission;
-        setPermission(livePerm);
+        updateSharedPushState({ permission: livePerm });
         if (livePerm === 'denied') {
           return false;
         }
@@ -264,7 +328,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
         return 'Notification' in window ? Notification.permission : 'default';
       };
       const perm = await waitForPermission();
-      setPermission(perm);
+      updateSharedPushState({ permission: perm });
 
       if (perm !== 'granted') {
         console.warn('[push] permissão não concedida:', perm);
@@ -280,8 +344,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
       const pid = await waitForPlayerId(12000);
 
       if (pid) {
-        setPlayerId(pid);
-        setSubscribed(true);
+        updateSharedPushState({ playerId: pid, subscribed: true });
         // Não esperar o save — UI já pode liberar
         saveSubscription(pid);
         console.log('[push] ✅ inscrição completa');
@@ -316,10 +379,10 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
     } finally {
       setLoading(false);
     }
-  }, [initialized, role, userId, saveSubscription]);
+  }, [role, userId, saveSubscription]);
 
   const disable = useCallback(async (): Promise<boolean> => {
-    if (!initialized) return false;
+    if (!sharedPushState.initialized) return false;
     try {
       setLoading(true);
       await OneSignal.User.PushSubscription.optOut();
@@ -329,7 +392,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
           .update({ ativo: false, updated_at: new Date().toISOString() })
           .eq('player_id', playerId);
       }
-      setSubscribed(false);
+      updateSharedPushState({ subscribed: false });
       return true;
     } catch (err) {
       console.error('[push] disable error:', err);
@@ -337,14 +400,14 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
     } finally {
       setLoading(false);
     }
-  }, [initialized, playerId]);
+  }, [playerId]);
 
   // Atualiza estado de permissão quando a janela recupera foco (ex.: usuário mudou permissão nas configurações do Chrome)
   useEffect(() => {
     if (!supported) return;
     const syncPermission = () => {
       if ('Notification' in window) {
-        setPermission(Notification.permission);
+        updateSharedPushState({ permission: Notification.permission });
       }
     };
     window.addEventListener('focus', syncPermission);

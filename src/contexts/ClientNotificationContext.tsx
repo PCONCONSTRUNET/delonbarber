@@ -1,7 +1,7 @@
 import React, { createContext, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { clientSupabase, getAuthScope } from '@/integrations/supabase/client';
-import { playNotificationSound, playSuccessSound, showBrowserNotification, requestNotificationPermission } from '@/lib/notifications';
+import { playNotificationSound, playSuccessSound, showBrowserNotification } from '@/lib/notifications';
 import { toast } from 'sonner';
 
 export const ClientNotificationContext = createContext(null);
@@ -21,7 +21,6 @@ export function ClientNotificationProvider({ children }: { children: React.React
     clientSupabase.auth.getSession().then(({ data: { session } }) => {
       if (session?.user) {
         setUserId(session.user.id);
-        requestNotificationPermission(); // Request browser permission when logged in
       }
     });
 

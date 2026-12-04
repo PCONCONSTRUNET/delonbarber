@@ -7,6 +7,7 @@ import { MotionGlobalConfig } from "framer-motion";
 import { lazy, Suspense } from "react";
 import { AdminNotificationProvider } from "@/contexts/AdminNotificationContext";
 import { ClientNotificationProvider } from "@/contexts/ClientNotificationContext";
+import { PushPromptModal } from "@/components/push/PushPromptModal";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
 import { DynamicManifest } from "@/components/pwa/DynamicManifest";
@@ -66,6 +67,7 @@ const App = () => {
             <ClientNotificationProvider>
               <DynamicManifest />
               <AdminMotionSwitch />
+              <PushPromptModal />
               <Routes>
                 <Route path="/admin/login" element={<AdminLogin />} />
                 <Route path="/" element={<Index />} />
