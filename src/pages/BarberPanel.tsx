@@ -98,7 +98,7 @@ function BarberLayout({ barber, children }: { barber: Barber; children: React.Re
 
   return (
     <div className="flex min-h-screen w-full bg-background">
-      <div className="hidden md:block">
+      <div className="hidden md:block sticky top-0 h-screen shrink-0">
         <BarberSidebar barber={barber} />
       </div>
 

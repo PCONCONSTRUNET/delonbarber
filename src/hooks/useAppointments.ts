@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { format, startOfWeek, endOfWeek } from 'date-fns';
-import { notifyAdmin, notifyBarber } from '@/lib/oneSignalPush';
+import { notifyAdmin, notifyBarber, notifyClient } from '@/lib/oneSignalPush';
 import { invalidateMyPackagesCache } from '@/hooks/useMyPackages';
 import { BusinessHourRow, normalizeAndSyncBusinessHours, resolveBusinessHoursForBarber } from '@/lib/businessHours';
 import { fetchHolidayRecordsSafe } from '@/hooks/useHolidays';
@@ -702,7 +702,15 @@ export function useAppointments() {
     }
 
     // Push para admin é disparado pelo trigger do banco (send_push_on_new_appointment).
-    // Notificação para o cliente foi desabilitada para evitar conflitos de SW no iOS PWA.
+    // Push de confirmação para o cliente (respeita push_notification_settings.client_appointment_confirmed).
+    const confirmedDateLabel = format(date, 'dd/MM');
+    notifyClient(
+      user.id,
+      '✅ Agendamento Confirmado',
+      `Seu agendamento para ${confirmedDateLabel} às ${time.slice(0, 5)} está confirmado!`,
+      '/historico',
+      'client_appointment_confirmed'
+    );
 
     // Show appropriate toast message
     if (isSequentialCovered) {

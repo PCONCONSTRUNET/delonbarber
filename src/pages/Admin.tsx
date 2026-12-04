@@ -61,7 +61,7 @@ function AdminLayout({ children }: AdminLayoutProps) {
   return (
     <div className="flex min-h-screen w-full bg-background">
       {/* Desktop Sidebar */}
-      <div className="hidden md:block">
+      <div className="hidden md:block sticky top-0 h-screen shrink-0">
         <AdminSidebar />
       </div>
       

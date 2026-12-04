@@ -19,11 +19,15 @@ CREATE TABLE IF NOT EXISTS public.push_notification_settings (
     CHECK (reminder_minutes_before BETWEEN 10 AND 180),
   reminder_title TEXT NOT NULL DEFAULT '⏰ Lembrete de Agendamento',
   reminder_message_template TEXT NOT NULL DEFAULT 'Você tem um agendamento na barbearia hoje às {horario}{barbeiro_em}.',
+  client_appointment_confirmed BOOLEAN NOT NULL DEFAULT true,
   client_appointment_cancelled BOOLEAN NOT NULL DEFAULT true,
   client_payment_confirmed BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE public.push_notification_settings
+  ADD COLUMN IF NOT EXISTS client_appointment_confirmed BOOLEAN NOT NULL DEFAULT true;
 
 INSERT INTO public.push_notification_settings (singleton_key)
 VALUES ('default')

@@ -256,6 +256,21 @@ export function useAdminAppointments(barberId?: string | null) {
       return false;
     }
 
+    if (status === 'confirmed') {
+      const apt = appointments.find(a => a.id === id);
+      if (apt?.user_id) {
+        const { sendPush } = await import('@/lib/oneSignalPush');
+        sendPush({
+          role: 'cliente',
+          user_id: apt.user_id,
+          title: '✅ Agendamento Confirmado',
+          message: `Seu agendamento de ${apt.appointment_date} às ${apt.appointment_time?.slice(0, 5)} foi confirmado!`,
+          url: '/historico',
+          eventKey: 'client_appointment_confirmed',
+        });
+      }
+    }
+
     if (status === 'cancelled') {
       const apt = appointments.find(a => a.id === id);
       if (apt) {

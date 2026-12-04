@@ -25,6 +25,7 @@ export interface PushSettingsFormState {
   reminder_minutes_before: number;
   reminder_title: string;
   reminder_message_template: string;
+  client_appointment_confirmed: boolean;
   client_appointment_cancelled: boolean;
   client_payment_confirmed: boolean;
 }
@@ -40,6 +41,7 @@ export const DEFAULT_PUSH_SETTINGS_FORM: PushSettingsFormState = {
   reminder_title: '⏰ Lembrete de Agendamento',
   reminder_message_template:
     'Você tem um agendamento na barbearia hoje às {horario}{barbeiro_em}.',
+  client_appointment_confirmed: true,
   client_appointment_cancelled: true,
   client_payment_confirmed: true,
 };
@@ -140,6 +142,7 @@ async function fetchPushAdminData(): Promise<FetchBundle> {
         reminder_title: row.reminder_title || DEFAULT_PUSH_SETTINGS_FORM.reminder_title,
         reminder_message_template:
           row.reminder_message_template || DEFAULT_PUSH_SETTINGS_FORM.reminder_message_template,
+        client_appointment_confirmed: Boolean(row.client_appointment_confirmed ?? true),
         client_appointment_cancelled: Boolean(row.client_appointment_cancelled),
         client_payment_confirmed: Boolean(row.client_payment_confirmed),
       }
@@ -190,6 +193,7 @@ export function usePushNotificationSettings() {
           reminder_message_template:
             next.reminder_message_template.trim() ||
             DEFAULT_PUSH_SETTINGS_FORM.reminder_message_template,
+          client_appointment_confirmed: next.client_appointment_confirmed,
           client_appointment_cancelled: next.client_appointment_cancelled,
           client_payment_confirmed: next.client_payment_confirmed,
         },

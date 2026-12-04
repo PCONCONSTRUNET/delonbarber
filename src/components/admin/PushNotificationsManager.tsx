@@ -471,6 +471,25 @@ export function PushNotificationsManager() {
 
             <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-muted/35 border border-border/50">
               <div>
+                <Label htmlFor="client-confirmed" className="text-sm font-medium cursor-pointer">
+                  Agendamento confirmado
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Avisa o cliente com confirmação assim que o horário é agendado ou confirmado.
+                </p>
+              </div>
+              <Switch
+                id="client-confirmed"
+                disabled={!form.client_enabled}
+                checked={form.client_appointment_confirmed}
+                onCheckedChange={(checked) =>
+                  setForm((prev) => ({ ...prev, client_appointment_confirmed: checked }))
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-muted/35 border border-border/50">
+              <div>
                 <Label htmlFor="client-cancel" className="text-sm font-medium cursor-pointer">
                   Agendamento cancelado
                 </Label>

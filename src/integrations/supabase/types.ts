@@ -940,6 +940,7 @@ export type Database = {
           admin_new_appointment: boolean
           admin_payment_confirmed: boolean
           client_appointment_cancelled: boolean
+          client_appointment_confirmed: boolean
           client_enabled: boolean
           client_payment_confirmed: boolean
           client_reminder_1h: boolean
@@ -957,6 +958,7 @@ export type Database = {
           admin_new_appointment?: boolean
           admin_payment_confirmed?: boolean
           client_appointment_cancelled?: boolean
+          client_appointment_confirmed?: boolean
           client_enabled?: boolean
           client_payment_confirmed?: boolean
           client_reminder_1h?: boolean
@@ -974,6 +976,7 @@ export type Database = {
           admin_new_appointment?: boolean
           admin_payment_confirmed?: boolean
           client_appointment_cancelled?: boolean
+          client_appointment_confirmed?: boolean
           client_enabled?: boolean
           client_payment_confirmed?: boolean
           client_reminder_1h?: boolean

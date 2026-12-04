@@ -4,6 +4,7 @@ export type PushEventKey =
   | 'admin_new_appointment'
   | 'admin_cancelled_appointment'
   | 'admin_payment_confirmed'
+  | 'client_appointment_confirmed'
   | 'client_appointment_cancelled'
   | 'client_payment_confirmed'
   | 'manual_broadcast'
@@ -16,6 +17,7 @@ export interface PushNotificationSettingsSnapshot {
   admin_payment_confirmed: boolean;
   client_enabled: boolean;
   client_reminder_1h: boolean;
+  client_appointment_confirmed: boolean;
   client_appointment_cancelled: boolean;
   client_payment_confirmed: boolean;
 }
@@ -46,6 +48,7 @@ const DEFAULT_SETTINGS: PushNotificationSettingsSnapshot = {
   admin_payment_confirmed: true,
   client_enabled: true,
   client_reminder_1h: true,
+  client_appointment_confirmed: true,
   client_appointment_cancelled: true,
   client_payment_confirmed: true,
 };
@@ -65,7 +68,7 @@ async function getSettingsCached(): Promise<PushNotificationSettingsSnapshot> {
     const { data, error } = await supabase
       .from('push_notification_settings')
       .select(
-        'admin_enabled, admin_new_appointment, admin_cancelled_appointment, admin_payment_confirmed, client_enabled, client_reminder_1h, client_appointment_cancelled, client_payment_confirmed'
+        'admin_enabled, admin_new_appointment, admin_cancelled_appointment, admin_payment_confirmed, client_enabled, client_reminder_1h, client_appointment_confirmed, client_appointment_cancelled, client_payment_confirmed'
       )
       .eq('singleton_key', 'default')
       .maybeSingle();
@@ -81,6 +84,7 @@ async function getSettingsCached(): Promise<PushNotificationSettingsSnapshot> {
       admin_payment_confirmed: Boolean(data.admin_payment_confirmed),
       client_enabled: Boolean(data.client_enabled),
       client_reminder_1h: Boolean(data.client_reminder_1h),
+      client_appointment_confirmed: Boolean(data.client_appointment_confirmed ?? true),
       client_appointment_cancelled: Boolean(data.client_appointment_cancelled),
       client_payment_confirmed: Boolean(data.client_payment_confirmed),
     };
@@ -110,6 +114,7 @@ function isEventAllowed(
 
   if (role === 'cliente') {
     if (!settings.client_enabled) return false;
+    if (eventKey === 'client_appointment_confirmed') return settings.client_appointment_confirmed;
     if (eventKey === 'client_appointment_cancelled') return settings.client_appointment_cancelled;
     if (eventKey === 'client_payment_confirmed') return settings.client_payment_confirmed;
     return true;
