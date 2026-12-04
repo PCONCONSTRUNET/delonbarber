@@ -97,14 +97,14 @@ function BarberLayout({ barber, children }: { barber: Barber; children: React.Re
   }, [barber?.id, barber?.notify_push]);
 
   return (
-    <div className="flex min-h-screen w-full bg-background">
-      <div className="hidden md:block sticky top-0 h-screen shrink-0">
+    <div className="flex min-h-screen md:h-screen md:overflow-hidden w-full bg-background">
+      <div className="hidden md:block shrink-0 h-screen">
         <BarberSidebar barber={barber} />
       </div>
 
       <MobileBarberNav barber={barber} />
 
-      <main className="flex-1 overflow-auto pt-14 pb-20 md:pt-0 md:pb-0">
+      <main className="flex-1 min-w-0 overflow-auto md:overflow-y-auto pt-14 pb-20 md:pt-0 md:pb-0">
         <div className="p-4 md:p-6">{children}</div>
       </main>
     </div>
