@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { startOfWeek, endOfWeek, format } from 'date-fns';
+import { toBrazilDateStr } from '@/lib/businessHours';
 
 export interface MyPackageBenefit {
   id: string;
@@ -168,7 +169,7 @@ async function loadPackages(userId: string): Promise<PackagesFetchResult> {
       return acc;
     }, {});
     const usageThisWeekByService = usageData.reduce((acc: Record<string, number>, u: any) => {
-      const usedAtStr = u.used_at ? u.used_at.substring(0, 10) : '';
+      const usedAtStr = u.used_at ? toBrazilDateStr(u.used_at) : '';
       const weekStartStr = format(weekStart, 'yyyy-MM-dd');
       const weekEndStr = format(weekEnd, 'yyyy-MM-dd');
       if (usedAtStr >= weekStartStr && usedAtStr <= weekEndStr) {

@@ -4,7 +4,7 @@ import { useToast } from '@/hooks/use-toast';
 import { format, startOfWeek, endOfWeek } from 'date-fns';
 import { notifyAdmin, notifyBarber, notifyClient } from '@/lib/oneSignalPush';
 import { invalidateMyPackagesCache } from '@/hooks/useMyPackages';
-import { BusinessHourRow, normalizeAndSyncBusinessHours, resolveBusinessHoursForBarber } from '@/lib/businessHours';
+import { BusinessHourRow, normalizeAndSyncBusinessHours, resolveBusinessHoursForBarber, toBrazilDateStr } from '@/lib/businessHours';
 import { fetchHolidayRecordsSafe } from '@/hooks/useHolidays';
 import { getBlockedHolidayForDate } from '@/lib/holidays';
 import { fetchSubscriberBlockedDatesSafe, isDateBlockedForSubscriber } from '@/hooks/useSpecialScheduleRules';
@@ -422,7 +422,7 @@ export function useAppointments() {
         // Count usage THIS WEEK per service (based on usage records)
         // using the appointment week boundaries
         const usageThisWeekByService = (usage || []).reduce((acc: Record<string, number>, u: any) => {
-          const usedAtStr = u.used_at ? u.used_at.substring(0, 10) : '';
+          const usedAtStr = u.used_at ? toBrazilDateStr(u.used_at) : '';
           const weekStartStr = format(weekStart, 'yyyy-MM-dd');
           const weekEndStr = format(weekEnd, 'yyyy-MM-dd');
           

@@ -11,7 +11,7 @@ import { useMyPackages } from '@/hooks/useMyPackages';
 import { useIsExclusiveClient } from '@/hooks/useExclusiveClients';
 import { useHolidays } from '@/hooks/useHolidays';
 import { useSpecialScheduleRules } from '@/hooks/useSpecialScheduleRules';
-import { getScheduleDaySummary, sanitizeLunchBreak } from '@/lib/businessHours';
+import { getScheduleDaySummary, sanitizeLunchBreak, toBrazilDateStr } from '@/lib/businessHours';
 
 
 interface DateTimeSelectionProps {
@@ -122,14 +122,16 @@ export function DateTimeSelection({
             .select('used_at, appointment_id')
             .eq('client_package_id', activeSequentialPkg!.id)
             .is('appointment_id', null)
-            .gte('used_at', `${currentWeekStartStr}T00:00:00`),
+            .gte('used_at', `${currentWeekStartStr}T00:00:00-03:00`),
         ]);
 
         const occupiedWeekStarts = new Map<string, Date>();
 
         const markWeekOccupied = (dateStr: string) => {
           if (!dateStr) return;
-          const d = new Date(dateStr.substring(0, 10) + 'T00:00:00');
+          const localDateStr = toBrazilDateStr(dateStr);
+          if (!localDateStr || localDateStr < currentWeekStartStr) return;
+          const d = new Date(localDateStr + 'T00:00:00');
           if (isNaN(d.getTime())) return;
           const wStart = startOfWeek(d, { weekStartsOn: 1 });
           const wKey = format(wStart, 'yyyy-MM-dd');
@@ -233,7 +235,7 @@ export function DateTimeSelection({
               .select('service_id, used_at, appointment_id')
               .in('client_package_id', pkgIds)
               .is('appointment_id', null)
-              .gte('used_at', `${currentWeekStartStr2}T00:00:00`)
+              .gte('used_at', `${currentWeekStartStr2}T00:00:00-03:00`)
           : Promise.resolve({ data: [], error: null }),
       ]);
 
@@ -260,7 +262,9 @@ export function DateTimeSelection({
 
       for (const u of (manualFlexUsageRes as any).data || []) {
         if (!u.used_at) continue;
-        const uDate = new Date(u.used_at.substring(0, 10) + 'T00:00:00');
+        const localDateStr = toBrazilDateStr(u.used_at);
+        if (!localDateStr || localDateStr < currentWeekStartStr2) continue;
+        const uDate = new Date(localDateStr + 'T00:00:00');
         const weekKey = format(startOfWeek(uDate, { weekStartsOn: 1 }), 'yyyy-MM-dd');
         const k = `${weekKey}:${u.service_id}`;
         weekServiceCounts.set(k, (weekServiceCounts.get(k) || 0) + 1);

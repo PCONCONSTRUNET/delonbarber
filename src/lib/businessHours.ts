@@ -172,3 +172,25 @@ export function resolveBusinessHoursForBarber<T extends BusinessHourRow>(
   }
   return resolved;
 }
+
+/**
+ * Converte uma data ('YYYY-MM-DD') ou timestamp ISO ('2026-12-07T02:59:00+00:00')
+ * para a data YYYY-MM-DD no fuso de Brasília (America/Sao_Paulo).
+ */
+export function toBrazilDateStr(dateOrIso: string): string {
+  if (!dateOrIso) return '';
+  const trimmed = dateOrIso.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    return trimmed.slice(0, 10);
+  }
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(parsed);
+}
