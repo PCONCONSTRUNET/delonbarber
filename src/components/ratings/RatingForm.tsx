@@ -51,7 +51,7 @@ export function RatingForm({ appointment, onSubmit, onDismiss }: RatingFormProps
             Como foi seu atendimento?
           </p>
           <p className="text-xs text-muted-foreground">
-            {format(new Date(appointment.appointment_date), "dd 'de' MMMM", { locale: ptBR })} • {appointment.services.join(', ')}
+            {format(new Date(appointment.appointment_date + 'T00:00:00'), "dd 'de' MMMM", { locale: ptBR })} • {appointment.services.join(', ')}
           </p>
         </div>
         <Button variant="ghost" size="icon" onClick={onDismiss} className="h-8 w-8">

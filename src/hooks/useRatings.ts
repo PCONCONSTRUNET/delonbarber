@@ -46,9 +46,7 @@ export function useRatings() {
     // Batch-fetch profiles in a single query (was N+1)
     const userIds = Array.from(new Set(list.map(r => r.user_id))).filter(Boolean);
     const { data: profilesData } = await supabase
-      .from('profiles')
-      .select('user_id, name, avatar_url')
-      .in('user_id', userIds);
+      .rpc('get_public_rating_profiles', { p_user_ids: userIds });
 
     const profileByUser = new Map<string, { name: string | null; avatar_url: string | null }>();
     (profilesData || []).forEach((p: any) => {

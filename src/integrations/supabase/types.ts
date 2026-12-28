@@ -1202,11 +1202,17 @@ export type Database = {
         Args: { p_barber_id: string | null; p_date: string }
         Returns: { slot_time: string }[]
       }
+      disable_push_subscription: { Args: { p_player_id: string }; Returns: undefined }
+      get_calendar_feed_token: { Args: { p_barber_id?: string | null }; Returns: string }
       get_default_barber_id: { Args: never; Returns: string | null }
       get_my_barber_id: { Args: never; Returns: string | null }
       get_my_barber_profile: {
         Args: never
         Returns: Database["public"]["Tables"]["barbers"]["Row"][]
+      }
+      get_public_rating_profiles: {
+        Args: { p_user_ids: string[] }
+        Returns: { avatar_url: string | null; name: string | null; user_id: string }[]
       }
       get_push_subscription_counts: {
         Args: never
@@ -1235,6 +1241,10 @@ export type Database = {
         Returns: boolean
       }
       is_barber: { Args: { _user_id?: string }; Returns: boolean }
+      register_push_subscription: {
+        Args: { p_device_info?: Json; p_player_id: string; p_role: string }
+        Returns: undefined
+      }
       toggle_my_barber_notify_push: {
         Args: { p_enabled?: boolean | null }
         Returns: boolean

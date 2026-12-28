@@ -614,6 +614,12 @@ export function useAppointments() {
           description: "Clientes com assinatura VIP só podem agendar nos dias úteis configurados no painel (sem sábados).",
           variant: "destructive"
         });
+      } else if (msg.includes('SUBSCRIPTION_REQUIRED')) {
+        toast({
+          title: "Assinatura não encontrada",
+          description: "Não há assinatura válida para esta data e barbeiro. Escolha outra forma de pagamento.",
+          variant: "destructive"
+        });
       } else if (msg.includes('BARBER_UNAVAILABLE')) {
         toast({
           title: "⚠️ Barbeiro indisponível",
@@ -751,15 +757,7 @@ export function useAppointments() {
       return false;
     }
 
-    // Devolve o uso do pacote, caso esse agendamento tenha usado algum benefício
-    const { error: usageDeleteError } = await supabase
-      .from('client_package_usage')
-      .delete()
-      .eq('appointment_id', appointmentId);
-
-    if (usageDeleteError) {
-      console.warn('Could not delete package usage:', usageDeleteError);
-    }
+    // O uso do pacote é devolvido pelo banco (trg_return_package_usage_on_cancel).
 
     // Safety net: explicitly delete blocked slots for this appointment
     // in case the database trigger didn't fire properly

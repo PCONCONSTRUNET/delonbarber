@@ -51,7 +51,7 @@ export function ClientPackageUsage({ subscription, onRegisterUsage }: ClientPack
         <div>
           <h4 className="font-semibold">{subscription.profile?.name || 'Cliente'}</h4>
           <p className="text-sm text-muted-foreground">
-            {subscription.package?.name} • Válido até {format(new Date(subscription.end_date), 'dd/MM/yyyy', { locale: ptBR })}
+            {subscription.package?.name} • Válido até {format(new Date(subscription.end_date + 'T00:00:00'), 'dd/MM/yyyy', { locale: ptBR })}
           </p>
         </div>
         <Badge className={

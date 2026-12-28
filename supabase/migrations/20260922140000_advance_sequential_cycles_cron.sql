@@ -1,7 +1,7 @@
--- Migration: Avanço automático de ciclo sequencial quando semana passa sem agendamento
--- Roda diariamente às 00:05 BRT via pg_cron
+-- Migration: AvanÃ§o automÃ¡tico de ciclo sequencial quando semana passa sem agendamento
+-- Roda diariamente Ã s 00:05 BRT via pg_cron
 
--- --- Função principal ---------------------------------------------------------
+-- --- FunÃ§Ã£o principal ---------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.advance_sequential_cycles()
 RETURNS void
 LANGUAGE plpgsql
@@ -41,7 +41,7 @@ BEGIN
     FROM client_package_usage
     WHERE client_package_id = v_client_package.client_package_id;
 
-    -- Determina os serviços do ciclo ativo (índice = usage_count % total_grupos)
+    -- Determina os serviÃ§os do ciclo ativo (Ã­ndice = usage_count % total_grupos)
     WITH grouped AS (
       SELECT sequence_order,
              array_agg(service_id ORDER BY service_id) AS service_ids,
@@ -75,7 +75,7 @@ BEGIN
       AND    (u.used_at AT TIME ZONE 'America/Sao_Paulo')::date BETWEEN v_week_start AND v_week_end
     ) INTO v_has_usage;
 
-    -- Se NÃO houve uso real ? insere skip para avançar o ponteiro
+    -- Se NÃƒO houve uso real ? insere skip para avanÃ§ar o ponteiro
     IF NOT v_has_usage THEN
       -- Evita duplicatas
       IF NOT EXISTS (
@@ -109,7 +109,7 @@ $func$;
 -- --- Agendamento via pg_cron ---------------------------------------------------
 DO $$
 BEGIN
-  -- Remove job anterior se existir (idempotência)
+  -- Remove job anterior se existir (idempotÃªncia)
   IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'advance_sequential_cycles_job') THEN
     PERFORM cron.unschedule('advance_sequential_cycles_job');
   END IF;

@@ -250,19 +250,12 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
           language: navigator.language,
         };
 
-        const { error } = await supabase
-          .from('push_subscriptions')
-          .upsert(
-            {
-              player_id: pid,
-              role,
-              user_id: userId ?? null,
-              device_info: deviceInfo,
-              ativo: true,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: 'player_id' }
-          );
+        // O dono da inscrição é definido no banco, a partir da sessão atual.
+        const { error } = await supabase.rpc('register_push_subscription', {
+          p_player_id: pid,
+          p_role: role,
+          p_device_info: deviceInfo,
+        });
 
         if (error) console.error('[push] save error:', error);
         else console.log('[push] subscription salva no banco:', pid);
@@ -349,15 +342,18 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
         await saveSubscription(pid);
         console.log('[push] ✅ inscrição completa');
 
-        // Welcome push 100% fire-and-forget
-        setTimeout(() => {
+        // Welcome push 100% fire-and-forget.
+        // Sem user_id o envio iria para todos os aparelhos daquele perfil.
+        if (userId) setTimeout(() => {
           supabase.functions
             .invoke('send-push', {
               body: {
                 role,
-                user_id: userId ?? undefined,
+                user_id: userId,
                 title: '🔔 Notificações ativadas!',
-                message: 'Você receberá avisos de novos agendamentos aqui.',
+                message: role === 'cliente'
+                  ? 'Você receberá avisos dos seus agendamentos aqui.'
+                  : 'Você receberá avisos de novos agendamentos aqui.',
                 url: role === 'admin' ? '/admin' : role === 'barber' ? '/barber' : '/',
               },
             })
@@ -387,10 +383,7 @@ export function usePushNotifications({ role, userId, autoInit = true }: UsePushO
       setLoading(true);
       await OneSignal.User.PushSubscription.optOut();
       if (playerId) {
-        await supabase
-          .from('push_subscriptions')
-          .update({ ativo: false, updated_at: new Date().toISOString() })
-          .eq('player_id', playerId);
+        await supabase.rpc('disable_push_subscription', { p_player_id: playerId });
       }
       updateSharedPushState({ subscribed: false });
       return true;

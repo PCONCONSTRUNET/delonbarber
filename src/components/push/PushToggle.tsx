@@ -29,7 +29,7 @@ export function PushToggle({ role, userId, variant = 'default' }: PushToggleProp
           title: '🔔 Push de teste',
           message: `Se você está vendo isso, as notificações estão funcionando! (${new Date().toLocaleTimeString('pt-BR')})`,
           url: role === 'admin' ? '/admin' : role === 'barber' ? '/barber' : '/cliente',
-          ...((role === 'cliente' || role === 'barber') && userId ? { user_id: userId } : {}),
+          ...(userId ? { user_id: userId } : {}),
         },
       });
       if (error) {

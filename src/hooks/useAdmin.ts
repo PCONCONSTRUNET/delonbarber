@@ -856,7 +856,8 @@ export function useBusinessStatus() {
         .from('business_hours')
         .select('is_open')
         .eq('day_of_week', today)
-        .single();
+        .is('barber_id', null) // horário geral; cada barbeiro pode ter linhas próprias
+        .maybeSingle();
       return data?.is_open ?? false;
     },
     staleTime: 60_000,

@@ -1,5 +1,6 @@
 import { Calendar, DollarSign, Users, Clock, Wallet } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { format } from 'date-fns';
 import { AdminAppointment } from '@/hooks/useAdmin';
 
 interface DashboardStatsProps {
@@ -9,7 +10,7 @@ interface DashboardStatsProps {
 }
 
 export function DashboardStats({ appointments, commissionPercent }: DashboardStatsProps) {
-  const today = new Date().toISOString().split('T')[0];
+  const today = format(new Date(), 'yyyy-MM-dd');
 
   const todayAppointments = appointments.filter(a => a.appointment_date === today);
   const pendingPayments = appointments.filter(a => a.payment_status === 'pending' && a.status === 'completed');

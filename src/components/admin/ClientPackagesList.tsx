@@ -57,7 +57,7 @@ export function ClientPackagesList({
   const [selectedClient, setSelectedClient] = useState('');
   const [selectedPackage, setSelectedPackage] = useState(selectedPackageId || '');
   const [selectedBarberId, setSelectedBarberId] = useState('');
-  const [startDate, setStartDate] = useState(new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(format(new Date(), 'yyyy-MM-dd'));
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [showUsageDialog, setShowUsageDialog] = useState<ClientPackage | null>(null);
@@ -93,7 +93,7 @@ export function ClientPackagesList({
       setShowAddForm(false);
       setSelectedClient('');
       setSelectedPackage(selectedPackageId || '');
-      setStartDate(new Date().toISOString().split('T')[0]);
+      setStartDate(format(new Date(), 'yyyy-MM-dd'));
     }
     setLoading(false);
   };
@@ -222,8 +222,8 @@ export function ClientPackagesList({
 
                   <div className="flex flex-col sm:items-end gap-2">
                     <div className="text-sm text-muted-foreground">
-                      {format(new Date(sub.start_date), 'dd/MM/yyyy', { locale: ptBR })} -{' '}
-                      {format(new Date(sub.end_date), 'dd/MM/yyyy', { locale: ptBR })}
+                      {format(new Date(sub.start_date + 'T00:00:00'), 'dd/MM/yyyy', { locale: ptBR })} -{' '}
+                      {format(new Date(sub.end_date + 'T00:00:00'), 'dd/MM/yyyy', { locale: ptBR })}
                     </div>
                     <div className="flex gap-2 flex-wrap">
                       {sub.status === 'pending' && onConfirmSubscription && (

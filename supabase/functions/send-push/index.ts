@@ -5,6 +5,15 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
+const SITE_URL = "https://delonbarber.com";
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
 interface PushRequest {
   role: "admin" | "cliente" | "barber";
   user_id?: string;
@@ -39,6 +48,44 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
     );
+
+    // Quem está chamando? Banco (segredo interno), admin, barbeiro ou cliente logado.
+    const internalSecret = req.headers.get("x-internal-secret");
+    let trusted = false;
+    if (internalSecret) {
+      const { data: secret } = await supabase
+        .from("internal_secrets")
+        .select("value")
+        .eq("name", "send_push")
+        .maybeSingle();
+      trusted = Boolean(secret?.value) && secret!.value === internalSecret;
+    }
+
+    if (!trusted) {
+      const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+      const { data: auth } = await supabase.auth.getUser(jwt);
+      const callerId = auth?.user?.id;
+      if (!callerId) return json({ error: "Não autorizado" }, 401);
+
+      const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: callerId, _role: "admin" });
+      if (!isAdmin) {
+        const { data: isBarber } = await supabase.rpc("is_barber", { _user_id: callerId });
+        // Sem user_id o envio vai para TODOS daquele perfil: só permitido para avisar os admins.
+        const allowed =
+          body.role === "admin" ||
+          (body.role === "barber" && Boolean(body.user_id)) ||
+          (body.role === "cliente" && Boolean(body.user_id) && (isBarber || body.user_id === callerId));
+        if (!allowed) return json({ error: "Sem permissão para este envio" }, 403);
+
+        // Não-admins só podem apontar para páginas do próprio site.
+        if (body.url) {
+          const target = new URL(body.url, SITE_URL);
+          body.url = target.pathname + target.search;
+        }
+        body.title = body.title.slice(0, 80);
+        body.message = body.message.slice(0, 240);
+      }
+    }
 
     let playerIds: string[] = [];
 
@@ -85,7 +132,7 @@ Deno.serve(async (req) => {
 
     const normalizedUrl =
       body.url && body.url.startsWith("/")
-        ? `https://delonbarber.com${body.url}`
+        ? `${SITE_URL}${body.url}`
         : body.url;
 
     const payload = {

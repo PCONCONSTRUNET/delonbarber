@@ -48,7 +48,7 @@ export function ReportExport({ appointments }: ReportExportProps) {
   const getFilteredAppointments = () => {
     const { start, end } = getMonthRange();
     return appointments.filter(a => {
-      const date = new Date(a.appointment_date);
+      const date = new Date(a.appointment_date + 'T00:00:00');
       return date >= start && date <= end;
     });
   };
@@ -62,7 +62,7 @@ export function ReportExport({ appointments }: ReportExportProps) {
       const headers = ['Data', 'Horário', 'Barbeiro', 'Cliente', 'Telefone', 'Serviços', 'Valor', 'Status', 'Pagamento', 'Método'];
       
       const rows = filtered.map(apt => [
-        format(new Date(apt.appointment_date), 'dd/MM/yyyy'),
+        format(new Date(apt.appointment_date + 'T00:00:00'), 'dd/MM/yyyy'),
         apt.appointment_time.slice(0, 5),
         apt.barber?.name || 'N/A',
         apt.guest_name || apt.profile?.name || 'N/A',
@@ -166,7 +166,7 @@ export function ReportExport({ appointments }: ReportExportProps) {
         startY: (doc as any).lastAutoTable.finalY + 15,
         head: [['Data', 'Cliente', 'Status', 'Método', 'Valor (R$)']],
         body: filtered.map(apt => [
-          format(new Date(apt.appointment_date), 'dd/MM/yyyy'),
+          format(new Date(apt.appointment_date + 'T00:00:00'), 'dd/MM/yyyy'),
           apt.guest_name || apt.profile?.name || 'Cliente',
           statusLabels[apt.status] || apt.status,
           apt.payment_method ? (paymentMethodLabels[apt.payment_method] || apt.payment_method) : '-',

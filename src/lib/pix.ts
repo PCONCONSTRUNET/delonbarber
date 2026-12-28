@@ -33,6 +33,11 @@ function formatField(id: string, value: string): string {
   return `${id}${length}${value}`;
 }
 
+// O tamanho dos campos é contado em bytes: acentos e emojis invalidariam o código.
+function toAscii(value: string): string {
+  return value.normalize('NFD').replace(/[^\x20-\x7E]/g, '').trim();
+}
+
 export function generatePixPayload(data: PixData): string {
   // Payload Format Indicator
   let payload = formatField('00', '01');
@@ -40,7 +45,8 @@ export function generatePixPayload(data: PixData): string {
   // Merchant Account Information (PIX)
   const gui = formatField('00', 'br.gov.bcb.pix');
   const key = formatField('01', data.pixKey);
-  const description = data.description ? formatField('02', data.description.slice(0, 25)) : '';
+  const cleanDescription = toAscii(data.description ?? '').slice(0, 25);
+  const description = cleanDescription ? formatField('02', cleanDescription) : '';
   const merchantAccount = gui + key + description;
   payload += formatField('26', merchantAccount);
 

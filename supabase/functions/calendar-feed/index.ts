@@ -29,14 +29,17 @@ Deno.serve(async (req) => {
     // Get URL params
     const url = new URL(req.url);
     const token = url.searchParams.get('token');
-    const barberId = url.searchParams.get('barber_id');
     const days = parseInt(url.searchParams.get('days') || '60');
 
-    // Simple token validation (admin token)
-    const expectedToken = Deno.env.get('CALENDAR_FEED_TOKEN') || 'delon-barber-calendar-2024';
-    if (token !== expectedToken) {
+    // O token define qual agenda pode ser lida (barber_id nulo = todas)
+    const { data: feed, error: feedError } = token
+      ? await supabase.from('calendar_feed_tokens').select('barber_id').eq('token', token).maybeSingle()
+      : { data: null, error: null };
+    if (feedError) throw feedError;
+    if (!feed) {
       return new Response('Unauthorized', { status: 401 });
     }
+    const barberId = feed.barber_id;
 
     // Get appointments for the next X days
     const today = new Date();
@@ -103,7 +106,7 @@ Deno.serve(async (req) => {
         `Valor: R$ ${Number(apt.total_price || 0).toFixed(0)}`,
         `Duração: ${duration} min`,
         apt.notes ? `Obs: ${apt.notes}` : ''
-      ].filter(Boolean).join('\\n');
+      ].filter(Boolean).join('\n');
 
       return [
         'BEGIN:VEVENT',

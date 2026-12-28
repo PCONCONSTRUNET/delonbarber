@@ -1,4 +1,4 @@
--- Permite que usuários autenticados insiram registros de uso nos PRÓPRIOS pacotes
+-- Permite que usuÃ¡rios autenticados insiram registros de uso nos PRÃ“PRIOS pacotes
 CREATE POLICY "Users can insert own usage"
 ON public.client_package_usage
 FOR INSERT

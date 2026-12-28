@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Calendar, Copy, Check, ExternalLink, Smartphone, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
 import {
   Dialog,
   DialogContent,
@@ -12,8 +13,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 
-const CALENDAR_FEED_TOKEN = 'delon-barber-calendar-2024';
-
 interface CalendarSubscriptionProps {
   barberId?: string | null;
 }
@@ -22,10 +21,28 @@ export function CalendarSubscription({ barberId }: CalendarSubscriptionProps = {
   const [copied, setCopied] = useState(false);
   const [open, setOpen] = useState(false);
 
-  // Build the calendar feed URL
-  const feedUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/calendar-feed?token=${CALENDAR_FEED_TOKEN}${
-    barberId ? `&barber_id=${barberId}` : ''
-  }`;
+  const [feedUrl, setFeedUrl] = useState('');
+
+  // Cada agenda tem um token próprio, entregue pelo banco só a quem tem acesso a ela
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setFeedUrl('');
+    supabase
+      .rpc('get_calendar_feed_token', { p_barber_id: barberId ?? null })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !data) {
+          console.error('Error loading calendar token:', error);
+          toast.error('Não foi possível gerar o link da agenda');
+          return;
+        }
+        setFeedUrl(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/calendar-feed?token=${data}`);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, barberId]);
 
   const handleCopy = async () => {
     try {
@@ -96,12 +113,13 @@ export function CalendarSubscription({ barberId }: CalendarSubscriptionProps = {
             <p className="text-xs text-muted-foreground">Link da agenda:</p>
             <div className="flex gap-2">
               <code className="flex-1 text-xs bg-background rounded-lg p-2 overflow-x-auto whitespace-nowrap">
-                {feedUrl.slice(0, 50)}...
+                {feedUrl ? `${feedUrl.slice(0, 50)}...` : 'Gerando link...'}
               </code>
               <Button 
                 variant="outline" 
                 size="sm" 
                 onClick={handleCopy}
+                disabled={!feedUrl}
                 className="flex-shrink-0"
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
@@ -112,6 +130,7 @@ export function CalendarSubscription({ barberId }: CalendarSubscriptionProps = {
           {/* Quick action button */}
           <Button 
             onClick={handleOpenInCalendar}
+            disabled={!feedUrl}
             className="w-full gap-2"
           >
             <ExternalLink className="h-4 w-4" />

@@ -3,5 +3,6 @@ project_id = "etfujmuzwzzhztucqbek"
 [functions.parse-whatsapp]
 verify_jwt = false
 
-[functions.send-push-notification]
+# Aplicativos de calendário não enviam cabeçalhos: o acesso é validado pelo token da URL.
+[functions.calendar-feed]
 verify_jwt = false
