@@ -12,6 +12,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { PixIcon } from '@/components/icons/PixIcon';
 import { PixQRCode } from '@/components/payments/PixQRCode';
+import { PaymentRequiredNotice } from '@/components/payments/PaymentRequiredNotice';
+import { useMercadoPagoSettings } from '@/lib/mercadoPago';
 import { cn } from '@/lib/utils';
 
 export type PaymentMethod = 'pix' | 'cash' | 'card' | 'subscriber';
@@ -118,6 +120,7 @@ export function AppointmentSummary({
   isSubmitting
 }: AppointmentSummaryProps) {
   const [selectedPayment, setSelectedPayment] = useState<PaymentMethod>('pix');
+  const { settings: mpSettings, onlineActive, loading: mpLoading } = useMercadoPagoSettings();
   const { packages, getRemainingForService } = useMyPackages();
   const barberId = selectedBarber?.id;
   const matchingPackages = packages.filter(
@@ -191,11 +194,24 @@ export function AppointmentSummary({
     }
   }, [showSubscriberOption, selectedPayment]);
 
-  const basePaymentMethods: PaymentMethodConfig[] = [
+  const manualMethods: PaymentMethodConfig[] = [
     { id: 'pix', label: 'PIX', description: 'Pague agora e garanta seu horário', iconColor: '', isPix: true },
     { id: 'cash', label: 'Dinheiro', description: 'Pagar no local', iconColor: 'text-green-500' },
     { id: 'card', label: 'Cartão', description: 'Pagar no local', iconColor: 'text-blue-500' },
   ];
+  // Mercado Pago ligado: só formas pagas pelo app
+  const onlineMethods: PaymentMethodConfig[] = [
+    { id: 'pix' as const, label: 'PIX', description: 'QR Code ou copia e cola', iconColor: '', isPix: true },
+    { id: 'card' as const, label: 'Cartão', description: 'Pague online com segurança', iconColor: 'text-blue-500' },
+  ].filter((m) => (m.id === 'pix' ? mpSettings?.pix_enabled : mpSettings?.card_enabled));
+  const basePaymentMethods = onlineActive ? onlineMethods : manualMethods;
+  const paysOnline = onlineActive && selectedPayment !== 'subscriber';
+
+  useEffect(() => {
+    if (!onlineActive || selectedPayment === 'subscriber') return;
+    if (!onlineMethods.some((m) => m.id === selectedPayment)) setSelectedPayment(onlineMethods[0]?.id ?? 'pix');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onlineActive, selectedPayment, mpSettings?.pix_enabled, mpSettings?.card_enabled]);
 
   // Add subscriber option if available
   const paymentMethods: PaymentMethodConfig[] = showSubscriberOption
@@ -351,7 +367,9 @@ export function AppointmentSummary({
         </h3>
         <div className={cn(
           "grid gap-2",
-          showSubscriberOption ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"
+          paymentMethods.length === 4
+            ? "grid-cols-2 sm:grid-cols-4"
+            : paymentMethods.length === 3 ? "grid-cols-3" : paymentMethods.length === 2 ? "grid-cols-2" : "grid-cols-1"
         )}>
           {paymentMethods.map((method) => {
             const isSelected = selectedPayment === method.id;
@@ -415,7 +433,7 @@ export function AppointmentSummary({
 
       {/* PIX Info com opção de QR Code */}
       <AnimatePresence>
-        {selectedPayment === 'pix' && originalTotal > 0 && (
+        {!mpLoading && !onlineActive && selectedPayment === 'pix' && originalTotal > 0 && (
           <motion.div
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
@@ -468,10 +486,16 @@ export function AppointmentSummary({
           </span>
         </div>
       </div>
+      {paysOnline && (
+        <PaymentRequiredNotice>
+          <strong>É preciso pagar para garantir o horário.</strong> Ele fica reservado por{' '}
+          {mpSettings?.hold_minutes} minutos. Sem o pagamento, não será confirmado.
+        </PaymentRequiredNotice>
+      )}
       <motion.div whileTap={{ scale: 0.98 }}>
         <Button
           onClick={() => onConfirm(selectedPayment)}
-          disabled={isSubmitting}
+          disabled={isSubmitting || mpLoading}
           className={cn(
             "w-full h-14 text-base font-bold rounded-2xl",
             selectedPayment === 'subscriber' && "bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-600 hover:to-amber-600 text-black"
@@ -497,7 +521,7 @@ export function AppointmentSummary({
               ) : (
                 <>
                   <Check className="w-5 h-5" />
-                  Confirmar Agendamento
+                  {paysOnline ? 'Ir para o pagamento' : 'Confirmar Agendamento'}
                 </>
               )}
             </span>

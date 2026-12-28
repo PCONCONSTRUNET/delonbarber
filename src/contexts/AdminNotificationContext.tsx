@@ -101,6 +101,9 @@ export function AdminNotificationProvider({ children }: { children: React.ReactN
           if (!initialLoadComplete) return;
 
           const newAppointment = payload.new as any;
+
+          // Reserva aguardando pagamento online: só avisa quando for paga (sino e push)
+          if (newAppointment.payment_expires_at) return;
           
           // Skip if this appointment was just created by this client window
           if ((window as any).__lastCreatedAppointmentId === newAppointment.id) {

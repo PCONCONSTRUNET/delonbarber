@@ -77,7 +77,10 @@ export function AppointmentHistory({ appointments, onCancel }: AppointmentHistor
   return (
     <div className="space-y-3">
       {appointments.map((appointment, index) => {
-        const status = statusConfig[appointment.status];
+        const awaitingPayment = appointment.status === 'pending' && Boolean(appointment.payment_expires_at);
+        const status = awaitingPayment
+          ? { label: 'Aguardando pagamento', emoji: '⏳', className: 'bg-orange-500/15 text-orange-500' }
+          : statusConfig[appointment.status];
         const canCancel = ['pending', 'confirmed'].includes(appointment.status);
 
         return (
@@ -148,7 +151,7 @@ export function AppointmentHistory({ appointments, onCancel }: AppointmentHistor
             {/* Actions */}
             <div className="flex gap-2">
               {/* Add to Calendar - only for pending/confirmed */}
-              {canCancel && (
+              {canCancel && !awaitingPayment && (
                 <AddToCalendarButton
                   appointmentId={appointment.id}
                   date={appointment.appointment_date}

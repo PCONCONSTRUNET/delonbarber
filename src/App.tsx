@@ -91,6 +91,7 @@ const App = () => {
                 <Route path="/admin/financeiro" element={<PanelRoute page="AdminFinanceiro" />} />
                 <Route path="/admin/agendamento-manual" element={<PanelRoute page="AdminManualBooking" />} />
                 <Route path="/admin/pacotes" element={<PanelRoute page="AdminPacotes" />} />
+                <Route path="/admin/mercado-pago" element={<PanelRoute page="AdminMercadoPago" />} />
                 <Route path="/admin/avaliacoes" element={<PanelRoute page="AdminAvaliacoes" />} />
                 <Route path="/admin/fidelidade" element={<PanelRoute page="AdminFidelidade" />} />
                 <Route path="/barber/login" element={<BarberLogin />} />

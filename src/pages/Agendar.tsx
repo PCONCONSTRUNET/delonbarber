@@ -27,6 +27,10 @@ import { supabase } from '@/integrations/supabase/client';
 import { User } from '@supabase/supabase-js';
 import { useIsAdmin } from '@/hooks/useAdmin';
 import { toast } from '@/hooks/use-toast';
+import { OnlinePaymentDialog } from '@/components/payments/OnlinePaymentDialog';
+import { PendingPayments } from '@/components/payments/PendingPayments';
+import type { OnlineTarget } from '@/lib/mercadoPago';
+import { format } from 'date-fns';
 import scissorsImg from '@/assets/scissors.webp';
 
 const steps = [
@@ -56,11 +60,13 @@ const Agendar = () => {
     services: string[];
   } | null>(null);
 
+  const [onlineTarget, setOnlineTarget] = useState<OnlineTarget | null>(null);
+
   const { barbers, loading: barbersLoading } = useBarbers();
   const { packages: myPackages } = useMyPackages();
   const { services, loading: servicesLoading } = useServices();
   const { businessHours, loading: hoursLoading, refreshBusinessHours } = useBusinessHours(selectedBarber?.id);
-  const { appointments, loading: appointmentsLoading, createAppointment, cancelAppointment } = useAppointments();
+  const { appointments, loading: appointmentsLoading, createAppointment, cancelAppointment, refetch: refetchAppointments } = useAppointments();
   const { bookedSlots, isRefreshing, refresh: refreshSlots } = useBookedSlots(selectedDate, selectedBarber?.id);
   const { isAdmin } = useIsAdmin();
   const { isBarber } = useMyBarber();
@@ -164,8 +170,16 @@ const Agendar = () => {
     }
 
     if (result) {
-      // Only show payment dialog for PIX (and not for subscriber)
-      if (paymentMethod === 'pix' && Number(result.total_price) > 0) {
+      const holdUntil = (result as { payment_expires_at?: string | null }).payment_expires_at;
+      if (holdUntil) {
+        setOnlineTarget({
+          kind: 'appointment',
+          id: result.id,
+          title: `Agendamento ${format(selectedDate, 'dd/MM')} às ${selectedTime.slice(0, 5)}`,
+          expiresAt: holdUntil,
+          method: paymentMethod === 'card' ? 'card' : 'pix',
+        });
+      } else if (paymentMethod === 'pix' && Number(result.total_price) > 0) {
         setPaymentDialog({
           open: true,
           appointmentId: result.id,
@@ -505,6 +519,7 @@ const Agendar = () => {
               </div>
             ) : (
               <>
+                <PendingPayments userId={user.id} onPaid={refetchAppointments} className="mb-4" />
                 <PendingRatings />
                 <AppointmentHistory
                   appointments={appointments}
@@ -552,6 +567,15 @@ const Agendar = () => {
           </div>
         </motion.div>
       )}
+
+      <OnlinePaymentDialog
+        target={onlineTarget}
+        onClose={() => {
+          setOnlineTarget(null);
+          setActiveTab('historico');
+          refetchAppointments();
+        }}
+      />
 
       {/* Payment Confirmation Dialog */}
       {paymentDialog && (

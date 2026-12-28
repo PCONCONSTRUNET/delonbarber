@@ -13,6 +13,7 @@ import { useAuthReady } from '@/hooks/useAuthReady';
 import { Badge } from '@/components/ui/badge';
 import { useBusinessHours } from '@/hooks/useAppointments';
 import { useHolidays } from '@/hooks/useHolidays';
+import { PendingPayments } from '@/components/payments/PendingPayments';
 import { cn } from '@/lib/utils';
 
 
@@ -227,6 +228,8 @@ const Cliente = () => {
             O que você gostaria de fazer hoje?
           </p>
         </motion.div>
+
+        <PendingPayments userId={user?.id} onPaid={() => navigate('/historico')} className="mb-4" />
 
         {/* Options */}
         <div className="space-y-3 sm:space-y-4">

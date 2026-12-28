@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Loader2, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppointmentHistory } from '@/components/agendar/AppointmentHistory';
 import { supabase } from '@/integrations/supabase/client';
+import { PendingPayments } from '@/components/payments/PendingPayments';
+import { fetchOnlinePayment } from '@/lib/mercadoPago';
 import { useAuthReady } from '@/hooks/useAuthReady';
 import { toast } from 'sonner';
 import { notifyAdmin, notifyBarber } from '@/lib/oneSignalPush';
@@ -21,11 +23,8 @@ export default function Historico() {
     if (isReady && !user) navigate('/login', { replace: true });
   }, [isReady, user, navigate]);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchHistory = async () => {
-      setLoading(true);
+  const fetchHistory = useCallback(async () => {
+      if (!user) return;
       
       const { data: appointmentsData, error: appointmentsError } = await supabase
         .from('appointments')
@@ -69,10 +68,24 @@ export default function Historico() {
 
       setAppointments(appointmentsWithServices);
       setLoading(false);
-    };
-
-    fetchHistory();
   }, [user]);
+
+  useEffect(() => {
+    void fetchHistory();
+  }, [fetchHistory]);
+
+  // Volta da página do Mercado Pago (cartão)
+  const [params, setParams] = useSearchParams();
+  const returnedPayment = params.get('pagamento');
+  useEffect(() => {
+    if (!user || !returnedPayment) return;
+    setParams({}, { replace: true });
+    fetchOnlinePayment(returnedPayment).then((payment) => {
+      if (payment?.status === 'approved') toast.success('Pagamento confirmado!');
+      else if (payment?.status === 'pending') toast.info('Ainda não recebemos o pagamento. Você pode tentar de novo abaixo.');
+      void fetchHistory();
+    });
+  }, [user, returnedPayment, setParams, fetchHistory]);
 
   const handleCancelAppointment = async (appointmentId: string) => {
     const { error } = await supabase
@@ -171,6 +184,7 @@ export default function Historico() {
           transition={{ delay: 0.1 }}
           className="space-y-8"
         >
+          <PendingPayments userId={user?.id} onPaid={fetchHistory} />
           {appointments.length === 0 ? (
             <div className="text-center py-16 bg-card/50 rounded-3xl border border-border/50">
               <div className="w-20 h-20 mx-auto mb-4 rounded-full bg-primary/10 flex items-center justify-center">

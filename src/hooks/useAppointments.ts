@@ -48,6 +48,8 @@ export interface Appointment {
   total_price: number;
   total_duration: number;
   created_at: string;
+  /** Preenchido enquanto aguarda pagamento online */
+  payment_expires_at?: string | null;
   services: Service[];
 }
 
@@ -614,6 +616,12 @@ export function useAppointments() {
           description: "Clientes com assinatura VIP só podem agendar nos dias úteis configurados no painel (sem sábados).",
           variant: "destructive"
         });
+      } else if (msg.includes('PAYMENT_PENDING')) {
+        toast({
+          title: "Pagamento em aberto",
+          description: "Você já tem reservas aguardando pagamento. Pague ou cancele no histórico antes de agendar outra.",
+          variant: "destructive"
+        });
       } else if (msg.includes('SUBSCRIPTION_REQUIRED')) {
         toast({
           title: "Assinatura não encontrada",
@@ -705,6 +713,13 @@ export function useAppointments() {
       } else {
         console.log('Sequential usage records inserted successfully');
       }
+    }
+
+    // Reserva aguardando pagamento online: a confirmação e os avisos vêm depois de pagar.
+    if ((appointment as any).payment_expires_at) {
+      invalidateMyPackagesCache();
+      fetchAppointments();
+      return { ...appointment, benefitsUsed: benefitsToUse.length };
     }
 
     // Push para admin é disparado pelo trigger do banco (send_push_on_new_appointment).

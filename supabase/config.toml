@@ -6,3 +6,8 @@ verify_jwt = false
 # Aplicativos de calendário não enviam cabeçalhos: o acesso é validado pelo token da URL.
 [functions.calendar-feed]
 verify_jwt = false
+
+# Recebe o retorno da conexão e os avisos do Mercado Pago (sem login).
+# As ações do app validam a sessão dentro da própria função.
+[functions.mercadopago]
+verify_jwt = false

@@ -1,3 +1,6 @@
+import { OnlinePaymentDialog } from '@/components/payments/OnlinePaymentDialog';
+import { PaymentRequiredNotice } from '@/components/payments/PaymentRequiredNotice';
+import { useMercadoPagoSettings, type OnlineTarget } from '@/lib/mercadoPago';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -120,6 +123,8 @@ interface PackageWithBenefits {
 }
 
 const Pacotes = () => {
+  const { settings: mpSettings, onlineActive } = useMercadoPagoSettings();
+  const [onlineTarget, setOnlineTarget] = useState<OnlineTarget | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { barbers } = useBarbers();
@@ -241,15 +246,15 @@ const Pacotes = () => {
       const startDate = format(new Date(), 'yyyy-MM-dd');
       const endDate = format(addDays(new Date(), pkg.duration_days), 'yyyy-MM-dd');
 
-      const { error } = await supabase.from('client_packages').insert({
+      const { data: created, error } = await supabase.from('client_packages').insert({
         user_id: user.id,
         package_id: pkg.id,
         barber_id: chosenBarberId || null,
         price_at_purchase: pkg.price,
         start_date: startDate,
         end_date: endDate,
-        status: 'active', // Auto-activate subscription
-      });
+        status: 'active', // com Mercado Pago ligado, o banco muda para 'pending' até o pagamento
+      }).select('*').single();
 
       if (error) {
         console.error('Error subscribing:', error);
@@ -272,6 +277,16 @@ const Pacotes = () => {
       } else {
         invalidateMyPackagesCache();
         invalidateAvailability();
+        const holdUntil = (created as { payment_expires_at?: string | null }).payment_expires_at;
+        if (holdUntil) {
+          setOnlineTarget({
+            kind: 'subscription',
+            id: created.id,
+            title: `Assinatura ${pkg.name}`,
+            expiresAt: holdUntil,
+          });
+          return;
+        }
         // Show success modal
         setPaymentModal({
           open: true,
@@ -627,6 +642,14 @@ const Pacotes = () => {
         </DialogContent>
       </Dialog>
 
+      <OnlinePaymentDialog
+        target={onlineTarget}
+        onClose={() => {
+          setOnlineTarget(null);
+          navigate('/cliente');
+        }}
+      />
+
       {/* Confirmation Dialog */}
       <AlertDialog open={confirmDialog.open} onOpenChange={(open) => !open && setConfirmDialog({ open: false, package: null })}>
         <AlertDialogContent>
@@ -641,6 +664,13 @@ const Pacotes = () => {
                   </p>
                   <p className="text-xs">Válido por {confirmDialog.package?.duration_days} dias.</p>
                 </div>
+
+                {onlineActive && (
+                  <PaymentRequiredNotice>
+                    <strong>A assinatura só é ativada após o pagamento.</strong> Você terá {mpSettings?.hold_minutes}{' '}
+                    minutos para pagar.
+                  </PaymentRequiredNotice>
+                )}
 
                 {barbers.length > 0 && (
                   <div className="pt-2 space-y-2 text-left">
@@ -690,7 +720,7 @@ const Pacotes = () => {
               onClick={handleConfirmSubscribe}
               disabled={barbers.length > 0 && !selectedBarberId}
             >
-              Confirmar Assinatura
+              {onlineActive ? 'Ir para o pagamento' : 'Confirmar Assinatura'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -34,6 +34,7 @@ import { BarbersManager } from '@/components/admin/BarbersManager';
 import { BarberFinancialReport } from '@/components/admin/BarberFinancialReport';
 import { RatingsManager } from '@/components/admin/RatingsManager';
 import { LoyaltyManager } from '@/components/admin/LoyaltyManager';
+import { MercadoPagoManager } from '@/components/admin/MercadoPagoManager';
 import { PushToggle } from '@/components/push/PushToggle';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { useIsAdmin, useAdminAppointments, useAdminClients, useAdminServices, useBusinessStatus } from '@/hooks/useAdmin';
@@ -688,6 +689,20 @@ export function AdminFidelidade() {
     <AdminLayout>
       <h1 className="font-display text-2xl md:text-3xl font-bold mb-4 md:mb-6">Programa de Fidelidade</h1>
       <LoyaltyManager />
+    </AdminLayout>
+  );
+}
+
+export function AdminMercadoPago() {
+  const { isAdmin, loading: adminLoading } = useIsAdmin();
+
+  if (adminLoading) return <div className="flex items-center justify-center h-screen"><Loader2 className="animate-spin" /></div>;
+  if (!isAdmin) return <Navigate to="/admin/login" replace />;
+
+  return (
+    <AdminLayout>
+      <h1 className="font-display text-2xl md:text-3xl font-bold mb-4 md:mb-6">Mercado Pago</h1>
+      <MercadoPagoManager />
     </AdminLayout>
   );
 }

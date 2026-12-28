@@ -22,6 +22,8 @@ import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { Separator } from '@/components/ui/separator';
 import { AdminNotificationBell } from './AdminNotificationBell';
+import { MercadoPagoIcon } from '@/components/icons/MercadoPagoIcon';
+
 const menuItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/admin' },
   { icon: Calendar, label: 'Agenda', path: '/admin/agenda' },
@@ -34,6 +36,7 @@ const menuItems = [
   { icon: BellRing, label: 'Notificações', path: '/admin/notificacoes' },
   { icon: Star, label: 'Avaliações', path: '/admin/avaliacoes' },
   { icon: DollarSign, label: 'Financeiro', path: '/admin/financeiro' },
+  { icon: MercadoPagoIcon, label: 'Mercado Pago', path: '/admin/mercado-pago' },
   { icon: CalendarPlus, label: 'Agendamento manual', path: '/admin/agendamento-manual' },
 ];
 

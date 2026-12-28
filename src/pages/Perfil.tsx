@@ -15,6 +15,7 @@ import { MyLoyaltyProgress } from "@/components/client/MyLoyaltyProgress";
 import { PushToggle } from "@/components/push/PushToggle";
 import { usePushNotifications } from "@/hooks/use-push-notifications";
 import { notifyAdmin } from "@/lib/oneSignalPush";
+import { PendingPayments } from "@/components/payments/PendingPayments";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
@@ -403,6 +404,7 @@ const Perfil = () => {
 
               {/* Agendamentos Tab */}
               <TabsContent value="agendamentos" className="mt-4">
+                <PendingPayments userId={userId} onPaid={() => navigate("/historico")} className="mb-4" />
                 <Card className="glass-effect border-border">
                   <CardHeader className="pb-3">
                     <CardTitle className="font-display text-lg flex items-center gap-2">
