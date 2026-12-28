@@ -11,7 +11,6 @@ export interface MercadoPagoSettings {
   max_installments: number;
   hold_minutes: number;
   connected: boolean;
-  app_configured: boolean;
   live_mode: boolean | null;
   connected_at: string | null;
 }

@@ -1,5 +1,5 @@
 // Mercado Pago: conexão da conta (OAuth), cobranças, webhook e conferência automática.
-// As chaves da aplicação (Client ID e Client Secret) são preenchidas no painel admin.
+// Secrets necessários: MERCADOPAGO_CLIENT_ID e MERCADOPAGO_CLIENT_SECRET
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -57,15 +57,10 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
 
 // ─── Conta conectada ────────────────────────────────────────────────────────
 
-async function getApp(): Promise<{ client_id: string; client_secret: string }> {
-  const { data, error } = await db.from("mercadopago_app").select("client_id, client_secret").maybeSingle();
-  if (error) throw error;
-  if (!data) throw new UserError("Preencha primeiro o Client ID e o Client Secret");
-  return { client_id: data.client_id, client_secret: data.client_secret };
-}
-
 async function requestToken(body: Record<string, string>) {
-  const { client_id, client_secret } = await getApp();
+  const client_id = Deno.env.get("MERCADOPAGO_CLIENT_ID")?.trim();
+  const client_secret = Deno.env.get("MERCADOPAGO_CLIENT_SECRET")?.trim();
+  if (!client_id || !client_secret) throw new UserError("Faltam as chaves do Mercado Pago nos Secrets");
   const resp = await fetch(`${MP_API}/oauth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -422,23 +417,8 @@ Deno.serve(async (req) => {
       return json({ payment: publicView(current) });
     }
 
-    if (["save_app", "connect", "disconnect"].includes(body.action)) {
+    if (body.action === "connect" || body.action === "disconnect") {
       if (!(await rpc<boolean>("has_role", { _user_id: user.id, _role: "admin" }))) return json({ error: "Acesso negado" }, 403);
-
-      if (body.action === "save_app") {
-        const client_id = String(body.client_id ?? "").trim();
-        const client_secret = String(body.client_secret ?? "").trim();
-        if (!/^\d{6,30}$/.test(client_id)) throw new UserError("O Client ID tem só números. Confira e cole de novo");
-        if (!/^[A-Za-z0-9_-]{16,200}$/.test(client_secret)) throw new UserError("Client Secret inválido. Confira e cole de novo");
-        const { error } = await db.from("mercadopago_app").upsert({
-          singleton_key: "default", client_id, client_secret, updated_at: new Date().toISOString(),
-        });
-        if (error) throw error;
-        const { error: flagError } = await db
-          .from("mercadopago_settings").update({ app_configured: true }).eq("singleton_key", "default");
-        if (flagError) throw flagError;
-        return json({ ok: true });
-      }
 
       if (body.action === "disconnect") {
         const { error } = await db
@@ -453,12 +433,15 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
 
-      const { client_id } = await getApp();
+      const clientId = Deno.env.get("MERCADOPAGO_CLIENT_ID")?.trim();
+      if (!clientId || !Deno.env.get("MERCADOPAGO_CLIENT_SECRET")) {
+        throw new UserError("A conexão ainda não foi preparada. Avise o suporte do sistema");
+      }
       const state = crypto.randomUUID() + crypto.randomUUID();
       const { error } = await db.from("mercadopago_oauth_states").insert({ state, user_id: user.id });
       if (error) throw error;
       const params = new URLSearchParams({
-        client_id, response_type: "code", platform_id: "mp", state, redirect_uri: FUNCTION_URL,
+        client_id: clientId, response_type: "code", platform_id: "mp", state, redirect_uri: FUNCTION_URL,
       });
       return json({ url: `https://auth.mercadopago.com/authorization?${params}` });
     }
