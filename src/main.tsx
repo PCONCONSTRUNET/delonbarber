@@ -25,6 +25,20 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+// Depois de um deploy, uma aba antiga pode pedir um arquivo que não existe mais.
+// Recarrega uma única vez por minuto para buscar a versão nova.
+window.addEventListener('vite:preloadError', (event) => {
+  const key = 'delon-preload-reload';
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(key) || 0) < 60_000) return;
+    sessionStorage.setItem(key, String(Date.now()));
+  } catch {
+    return;
+  }
+  event.preventDefault();
+  window.location.reload();
+});
+
 createRoot(document.getElementById("root")!).render(
   <ErrorBoundary>
     <App />

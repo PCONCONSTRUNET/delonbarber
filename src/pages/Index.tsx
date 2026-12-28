@@ -5,13 +5,14 @@ import { PublicRatings } from "@/components/ratings/PublicRatings";
 import { InstallAppDialog } from "@/components/pwa/InstallAppDialog";
 import { Button } from "@/components/ui/button";
 import { Instagram, Smartphone } from "lucide-react";
-import barberPhoto from "@/assets/barber-photo.png";
+import { OpenStatusBadge } from "@/components/home/OpenStatusBadge";
+import barberPhoto from "@/assets/barber-photo.webp";
 
 const Index = () => {
   const navigate = useNavigate();
   const [installDialogOpen, setInstallDialogOpen] = useState(false);
   return (
-    <div className="min-h-screen bg-background overflow-x-hidden">
+    <div className="min-h-screen page-glow overflow-x-hidden">
       
       {/* Install App Button - mobile optimized */}
       <div className="fixed top-3 right-3 z-50 safe-area-top">
@@ -70,13 +71,7 @@ const Index = () => {
           </div>
 
           {/* Status Badge */}
-          <div className="flex items-center gap-2 mb-5 sm:mb-8">
-            <span className="relative flex h-2 w-2 xs:h-2.5 xs:w-2.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 xs:h-2.5 xs:w-2.5 bg-green-500"></span>
-            </span>
-            <span className="text-green-500 text-xs xs:text-sm font-medium">Aberto</span>
-          </div>
+          <OpenStatusBadge className="mb-5 sm:mb-8" />
 
           {/* Title - responsive font sizes */}
           <h1 className="font-display text-3xl xs:text-4xl sm:text-5xl md:text-7xl font-bold text-center mb-2 sm:mb-4 tracking-tight leading-tight">

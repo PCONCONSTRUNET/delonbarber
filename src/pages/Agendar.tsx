@@ -27,7 +27,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { User } from '@supabase/supabase-js';
 import { useIsAdmin } from '@/hooks/useAdmin';
 import { toast } from '@/hooks/use-toast';
-import scissorsImg from '@/assets/scissors.png';
+import scissorsImg from '@/assets/scissors.webp';
 
 const steps = [
   { id: 1, title: 'Barbeiro' },
@@ -200,9 +200,9 @@ const Agendar = () => {
   const totalDuration = selectedServices.reduce((sum, s) => sum + s.duration_minutes, 0);
 
   return (
-    <div className="min-h-screen bg-background pb-24 overflow-x-hidden relative">
+    <div className="min-h-screen page-glow pb-24 overflow-x-hidden relative">
       
-      <main className="relative z-10 pt-4 sm:pt-6 pb-20 px-3 sm:px-4 max-w-lg mx-auto safe-area-top">
+      <main className="relative z-10 pt-4 sm:pt-6 pb-20 px-3 sm:px-4 max-w-lg mx-auto page-top">
         {/* Header com botão voltar */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -288,7 +288,7 @@ const Agendar = () => {
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              className="flex justify-center mb-4 sm:mb-6"
+              className="flex flex-col items-center mb-4 sm:mb-6"
             >
               <div className="flex items-center gap-1">
                 {steps.map((step, index) => {
@@ -318,6 +318,10 @@ const Agendar = () => {
                   );
                 })}
               </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Etapa {currentStep} de {steps.length} ·{' '}
+                <span className="font-semibold text-foreground">{steps[currentStep - 1]?.title}</span>
+              </p>
             </motion.div>
 
             {/* Selected barber & services summary - fixo no topo quando tem seleção */}
@@ -371,7 +375,7 @@ const Agendar = () => {
                         alt="Carregando"
                         animate={{ rotate: 360 }}
                         transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                        className="w-12 h-12"
+                        className="w-12 h-12 object-contain"
                       />
                     </div>
                   ) : (
@@ -399,7 +403,7 @@ const Agendar = () => {
                         alt="Carregando"
                         animate={{ rotate: 360 }}
                         transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                        className="w-12 h-12"
+                        className="w-12 h-12 object-contain"
                       />
                     </div>
                   ) : (
@@ -427,7 +431,7 @@ const Agendar = () => {
                         alt="Carregando"
                         animate={{ rotate: 360 }}
                         transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
-                        className="w-12 h-12"
+                        className="w-12 h-12 object-contain"
                       />
                     </div>
                   ) : (

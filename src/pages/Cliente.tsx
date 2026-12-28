@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calendar, Crown, User, LogOut, ArrowLeft, Shield, Sparkles, History, Scissors } from 'lucide-react';
+import { Calendar, ChevronRight, Clock, Crown, User, LogOut, ArrowLeft, Shield, Sparkles, History, Scissors } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MyPackagesBenefits } from '@/components/client/MyPackagesBenefits';
 import { supabase } from '@/integrations/supabase/client';
@@ -13,6 +13,7 @@ import { useAuthReady } from '@/hooks/useAuthReady';
 import { Badge } from '@/components/ui/badge';
 import { useBusinessHours } from '@/hooks/useAppointments';
 import { useHolidays } from '@/hooks/useHolidays';
+import { cn } from '@/lib/utils';
 
 
 const Cliente = () => {
@@ -26,36 +27,51 @@ const Cliente = () => {
   const { getBlockedHoliday } = useHolidays();
   const todayHoliday = getBlockedHoliday(new Date());
 
+  const [firstName, setFirstName] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    const toFirst = (name?: string | null) => name?.trim().split(/\s+/)[0] ?? '';
+    setFirstName(toFirst(user.user_metadata?.name));
+    supabase
+      .from('profiles')
+      .select('name')
+      .eq('user_id', user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data?.name) setFirstName(toFirst(data.name));
+      });
+  }, [user]);
+
+  const todayDow = new Date().getDay();
+
   // Resumo dinâmico dos horários (agrupa dias consecutivos com o mesmo horário)
-  const hoursSummary = (() => {
+  const hoursGroups = (() => {
     const names = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
     const fmt = (t: string | null) => (t ? t.slice(0, 5) : '');
     const label = (h: typeof businessHours[number]) => {
       const base = `${fmt(h.open_time)} - ${fmt(h.close_time)}`;
       return h.lunch_start && h.lunch_end
-        ? `${base} (Intervalo ${fmt(h.lunch_start)} - ${fmt(h.lunch_end)})`
-        : base;
+        ? { text: base, lunch: `Intervalo ${fmt(h.lunch_start)} - ${fmt(h.lunch_end)}` }
+        : { text: base, lunch: '' };
     };
     const open = [...businessHours]
       .filter((h) => h.is_open)
       .sort((a, b) => a.day_of_week - b.day_of_week);
-    const groups: { start: number; end: number; text: string }[] = [];
+    const groups: { start: number; end: number; text: string; lunch: string }[] = [];
     for (const h of open) {
-      const text = label(h);
+      const { text, lunch } = label(h);
       const last = groups[groups.length - 1];
-      if (last && last.text === text && last.end === h.day_of_week - 1) {
+      if (last && last.text === text && last.lunch === lunch && last.end === h.day_of_week - 1) {
         last.end = h.day_of_week;
       } else {
-        groups.push({ start: h.day_of_week, end: h.day_of_week, text });
+        groups.push({ start: h.day_of_week, end: h.day_of_week, text, lunch });
       }
     }
-    return groups
-      .map((g) =>
-        g.start === g.end
-          ? `${names[g.start]}: ${g.text}`
-          : `${names[g.start]} a ${names[g.end]}: ${g.text}`
-      )
-      .join(' | ');
+    return groups.map((g) => ({
+      ...g,
+      days: g.start === g.end ? names[g.start] : `${names[g.start]} a ${names[g.end]}`,
+    }));
   })();
   
   // Check if user has any active VIP package
@@ -103,9 +119,9 @@ const Cliente = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background overflow-x-hidden">
+    <div className="min-h-screen page-glow overflow-x-hidden">
       
-      <main className="pt-16 pb-20 px-4 max-w-lg mx-auto safe-area-top safe-area-bottom">
+      <main className="pt-16 pb-20 px-4 max-w-lg mx-auto page-top safe-area-bottom">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}
@@ -121,7 +137,7 @@ const Cliente = () => {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           
-          <h1 className="font-display text-2xl font-bold text-foreground">
+          <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground whitespace-nowrap">
             ✂️ Barbearia
           </h1>
           
@@ -205,7 +221,7 @@ const Cliente = () => {
           </AnimatePresence>
           
           <h2 className="font-display text-2xl sm:text-3xl font-bold mb-2">
-            Olá, <span className="text-gradient">Cliente</span>!
+            Olá, <span className="text-gradient">{firstName || 'Cliente'}</span>!
           </h2>
           <p className="text-muted-foreground text-sm sm:text-base">
             O que você gostaria de fazer hoje?
@@ -232,9 +248,10 @@ const Cliente = () => {
                   Agendar Horário
                 </h3>
                 <p className="text-xs sm:text-sm text-muted-foreground truncate">
-                  Escolha seus serviços e marque seu horário
+                  Escolha o serviço e o horário
                 </p>
               </div>
+              <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
             </div>
           </motion.div>
 
@@ -264,6 +281,7 @@ const Cliente = () => {
                   Assine e ganhe descontos exclusivos
                 </p>
               </div>
+              <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
             </div>
           </motion.div>
 
@@ -288,6 +306,7 @@ const Cliente = () => {
                   Veja seus agendamentos
                 </p>
               </div>
+              <ChevronRight className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
             </div>
           </motion.div>
         </div>
@@ -310,9 +329,34 @@ const Cliente = () => {
           transition={{ delay: 0.5 }}
           className="mt-6 p-4 rounded-2xl glass-effect space-y-1.5"
         >
-          <p className="text-center text-sm text-muted-foreground">
-            📍 {hoursSummary || 'Carregando horários...'}
-          </p>
+          <h3 className="flex items-center gap-2 pb-1 font-body text-sm font-semibold">
+            <Clock className="h-4 w-4 text-primary" />
+            Horário de atendimento
+          </h3>
+          {hoursGroups.length === 0 && (
+            <p className="text-sm text-muted-foreground">Carregando horários...</p>
+          )}
+          {hoursGroups.map((g) => {
+            const isToday = todayDow >= g.start && todayDow <= g.end;
+            return (
+              <div
+                key={g.start}
+                className={cn(
+                  'flex items-start justify-between gap-3 rounded-lg px-2 py-1.5 text-sm',
+                  isToday ? 'bg-primary/10 text-foreground' : 'text-muted-foreground'
+                )}
+              >
+                <span className={cn(isToday && 'font-semibold')}>
+                  {g.days}
+                  {isToday && <span className="ml-1.5 text-xs text-primary">hoje</span>}
+                </span>
+                <span className="text-right tabular-nums">
+                  {g.text}
+                  {g.lunch && <span className="block text-xs text-muted-foreground">{g.lunch}</span>}
+                </span>
+              </div>
+            );
+          })}
           {todayHoliday && (
             <p className="text-center text-xs font-medium text-orange-500">
               🎌 Hoje é feriado ({todayHoliday.name}) — sem atendimento

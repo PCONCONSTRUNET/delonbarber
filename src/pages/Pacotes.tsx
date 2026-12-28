@@ -310,9 +310,9 @@ const Pacotes = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background pb-8 overflow-x-hidden">
+    <div className="min-h-screen page-glow pb-8 overflow-x-hidden">
       
-      <main className="pt-4 sm:pt-6 px-3 sm:px-4 max-w-lg mx-auto safe-area-top">
+      <main className="pt-4 sm:pt-6 px-3 sm:px-4 max-w-lg mx-auto page-top">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}

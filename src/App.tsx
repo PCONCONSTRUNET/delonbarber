@@ -10,6 +10,7 @@ import { ClientNotificationProvider } from "@/contexts/ClientNotificationContext
 import { PushPromptModal } from "@/components/push/PushPromptModal";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
+import type { PanelPageName } from "./pages/PanelPage";
 import { DynamicManifest } from "@/components/pwa/DynamicManifest";
 
 // Code-splitting: client routes loaded on demand
@@ -21,10 +22,12 @@ const Pacotes = lazy(() => import("./pages/Pacotes"));
 const Historico = lazy(() => import("./pages/Historico"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
-// Admin and Barber Panel remain eagerly loaded (unchanged behavior)
-import { AdminDashboard, AdminAgenda, AdminHorarios, AdminNotificacoes, AdminClientes, AdminBarbeiros, AdminServicos, AdminFinanceiro, AdminManualBooking, AdminPacotes, AdminAvaliacoes, AdminFidelidade } from "./pages/Admin";
+// Painéis: um único pacote sob demanda. Depois de carregado, trocar de aba não mostra loader.
+const PanelPage = lazy(() => import("./pages/PanelPage"));
+const PanelRoute = ({ page }: { page: PanelPageName }) => (
+  <Suspense fallback={<RouteFallback />}><PanelPage page={page} /></Suspense>
+);
 import AdminLogin from "./pages/AdminLogin";
-import { BarberDashboard, BarberAgenda, BarberHorarios, BarberClientes, BarberFinanceiro, BarberManualBooking } from "./pages/BarberPanel";
 import BarberLogin from "./pages/BarberLogin";
 
 const queryClient = new QueryClient({
@@ -78,32 +81,32 @@ const App = () => {
                 <Route path="/cliente" element={<Suspense fallback={<RouteFallback />}><Cliente /></Suspense>} />
                 <Route path="/historico" element={<Suspense fallback={<RouteFallback />}><Historico /></Suspense>} />
                 <Route path="/pacotes" element={<Suspense fallback={<RouteFallback />}><Pacotes /></Suspense>} />
-                <Route path="/admin" element={<AdminDashboard />} />
-                <Route path="/admin/agenda" element={<AdminAgenda />} />
-                <Route path="/admin/horarios" element={<AdminHorarios />} />
-                <Route path="/admin/notificacoes" element={<AdminNotificacoes />} />
-                <Route path="/admin/clientes" element={<AdminClientes />} />
-                <Route path="/admin/barbeiros" element={<AdminBarbeiros />} />
-                <Route path="/admin/servicos" element={<AdminServicos />} />
-                <Route path="/admin/financeiro" element={<AdminFinanceiro />} />
-                <Route path="/admin/agendamento-manual" element={<AdminManualBooking />} />
-                <Route path="/admin/pacotes" element={<AdminPacotes />} />
-                <Route path="/admin/avaliacoes" element={<AdminAvaliacoes />} />
-                <Route path="/admin/fidelidade" element={<AdminFidelidade />} />
+                <Route path="/admin" element={<PanelRoute page="AdminDashboard" />} />
+                <Route path="/admin/agenda" element={<PanelRoute page="AdminAgenda" />} />
+                <Route path="/admin/horarios" element={<PanelRoute page="AdminHorarios" />} />
+                <Route path="/admin/notificacoes" element={<PanelRoute page="AdminNotificacoes" />} />
+                <Route path="/admin/clientes" element={<PanelRoute page="AdminClientes" />} />
+                <Route path="/admin/barbeiros" element={<PanelRoute page="AdminBarbeiros" />} />
+                <Route path="/admin/servicos" element={<PanelRoute page="AdminServicos" />} />
+                <Route path="/admin/financeiro" element={<PanelRoute page="AdminFinanceiro" />} />
+                <Route path="/admin/agendamento-manual" element={<PanelRoute page="AdminManualBooking" />} />
+                <Route path="/admin/pacotes" element={<PanelRoute page="AdminPacotes" />} />
+                <Route path="/admin/avaliacoes" element={<PanelRoute page="AdminAvaliacoes" />} />
+                <Route path="/admin/fidelidade" element={<PanelRoute page="AdminFidelidade" />} />
                 <Route path="/barber/login" element={<BarberLogin />} />
-                <Route path="/barber" element={<BarberDashboard />} />
-                <Route path="/barber/agenda" element={<BarberAgenda />} />
-                <Route path="/barber/horarios" element={<BarberHorarios />} />
-                <Route path="/barber/clientes" element={<BarberClientes />} />
-                <Route path="/barber/financeiro" element={<BarberFinanceiro />} />
-                <Route path="/barber/agendamento-manual" element={<BarberManualBooking />} />
+                <Route path="/barber" element={<PanelRoute page="BarberDashboard" />} />
+                <Route path="/barber/agenda" element={<PanelRoute page="BarberAgenda" />} />
+                <Route path="/barber/horarios" element={<PanelRoute page="BarberHorarios" />} />
+                <Route path="/barber/clientes" element={<PanelRoute page="BarberClientes" />} />
+                <Route path="/barber/financeiro" element={<PanelRoute page="BarberFinanceiro" />} />
+                <Route path="/barber/agendamento-manual" element={<PanelRoute page="BarberManualBooking" />} />
                 <Route path="/barbeiro/login" element={<BarberLogin />} />
-                <Route path="/barbeiro" element={<BarberDashboard />} />
-                <Route path="/barbeiro/agenda" element={<BarberAgenda />} />
-                <Route path="/barbeiro/horarios" element={<BarberHorarios />} />
-                <Route path="/barbeiro/clientes" element={<BarberClientes />} />
-                <Route path="/barbeiro/financeiro" element={<BarberFinanceiro />} />
-                <Route path="/barbeiro/agendamento-manual" element={<BarberManualBooking />} />
+                <Route path="/barbeiro" element={<PanelRoute page="BarberDashboard" />} />
+                <Route path="/barbeiro/agenda" element={<PanelRoute page="BarberAgenda" />} />
+                <Route path="/barbeiro/horarios" element={<PanelRoute page="BarberHorarios" />} />
+                <Route path="/barbeiro/clientes" element={<PanelRoute page="BarberClientes" />} />
+                <Route path="/barbeiro/financeiro" element={<PanelRoute page="BarberFinanceiro" />} />
+                <Route path="/barbeiro/agendamento-manual" element={<PanelRoute page="BarberManualBooking" />} />
                 <Route path="*" element={<Suspense fallback={<RouteFallback />}><NotFound /></Suspense>} />
               </Routes>
             </ClientNotificationProvider>

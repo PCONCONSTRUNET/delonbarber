@@ -233,9 +233,9 @@ const Perfil = () => {
   };
 
   return (
-    <div className="min-h-screen bg-background overflow-x-hidden">
+    <div className="min-h-screen page-glow overflow-x-hidden">
       
-      <main className="pt-6 pb-24 safe-area-top">
+      <main className="pt-6 pb-24 page-top">
         <div className="container mx-auto px-4">
           {/* Mobile Header */}
           <div className="flex items-center justify-between mb-6 max-w-lg mx-auto">

@@ -12,7 +12,7 @@ import { useAuthReady } from "@/hooks/useAuthReady";
 import { toast } from "sonner";
 import { z } from "zod";
 import { motion } from "framer-motion";
-import barberPhoto from "@/assets/barber-photo.png";
+import barberPhoto from "@/assets/barber-photo.webp";
 
 const loginSchema = z.object({
   email: z.string().email("Email inválido"),

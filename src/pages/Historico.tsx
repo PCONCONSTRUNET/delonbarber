@@ -137,8 +137,8 @@ export default function Historico() {
   );
 
   return (
-    <div className="min-h-screen bg-background overflow-x-hidden">
-      <main className="pt-16 pb-20 px-4 max-w-lg mx-auto safe-area-top safe-area-bottom">
+    <div className="min-h-screen page-glow overflow-x-hidden">
+      <main className="pt-16 pb-20 px-4 max-w-lg mx-auto page-top safe-area-bottom">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -10 }}

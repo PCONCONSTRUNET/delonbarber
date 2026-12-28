@@ -1,146 +1,62 @@
+import { Link } from "react-router-dom";
+import { Clock, Scissors } from "lucide-react";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
-import { Link } from "react-router-dom";
-import { 
-  Scissors, 
-  Sparkles, 
-  Crown, 
-  Droplet, 
-  Flame,
-  Clock,
-  Star
-} from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useServices } from "@/hooks/useAppointments";
 
-const services = [
-  {
-    icon: Scissors,
-    title: "Corte Clássico",
-    description: "Corte tradicional com acabamento impecável. Inclui lavagem e finalização.",
-    duration: "30 min",
-    price: "R$ 45",
-    popular: false,
-  },
-  {
-    icon: Crown,
-    title: "Corte Premium",
-    description: "Consultoria de estilo personalizada, corte exclusivo com técnicas avançadas e tratamento capilar.",
-    duration: "45 min",
-    price: "R$ 65",
-    popular: true,
-  },
-  {
-    icon: Droplet,
-    title: "Barba Completa",
-    description: "Modelagem completa, hidratação e tratamento com toalha quente.",
-    duration: "25 min",
-    price: "R$ 35",
-    popular: false,
-  },
-  {
-    icon: Flame,
-    title: "Barba com Navalha",
-    description: "Técnica tradicional com navalha, espuma especial e toalha quente.",
-    duration: "35 min",
-    price: "R$ 50",
-    popular: false,
-  },
-  {
-    icon: Sparkles,
-    title: "Combo Especial",
-    description: "Corte + Barba + Tratamento capilar + Hidratação facial. A experiência completa.",
-    duration: "75 min",
-    price: "R$ 95",
-    popular: true,
-  },
-  {
-    icon: Star,
-    title: "Tratamento VIP",
-    description: "Experiência exclusiva com todos os serviços, massagem relaxante e bebida premium.",
-    duration: "120 min",
-    price: "R$ 180",
-    popular: false,
-  },
-];
+const formatPrice = (value: number) =>
+  Number(value).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const Servicos = () => {
+  // Mesmos serviços e preços cadastrados no painel
+  const { services, loading } = useServices();
+  const publicServices = services.filter((s) => !s.subscribers_only);
+
   return (
-    <div className="min-h-screen bg-background">
-      
-      <main className="pt-32 pb-24">
+    <div className="min-h-screen page-glow">
+      <main className="pt-12 sm:pt-24 pb-16">
         <div className="container mx-auto px-4">
-          {/* Header */}
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <h1 className="font-display text-4xl md:text-6xl font-bold mb-6">
+          <div className="text-center max-w-2xl mx-auto mb-8 sm:mb-12">
+            <h1 className="font-display text-4xl md:text-6xl font-bold mb-3">
               Nossos <span className="text-gradient">Serviços</span>
             </h1>
-            <p className="text-lg text-muted-foreground">
-              Cada serviço é uma experiência única, combinando técnica impecável 
-              com produtos premium para resultados excepcionais.
+            <p className="text-base sm:text-lg text-muted-foreground">
+              Escolha o serviço e agende seu horário
             </p>
           </div>
 
-          {/* Services Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-            {services.map((service, index) => (
-              <div
-                key={service.title}
-                className="group relative p-8 rounded-2xl glass-effect hover:border-primary/50 transition-all duration-300"
-                style={{ animationDelay: `${index * 0.1}s` }}
-              >
-                {/* Popular badge */}
-                {service.popular && (
-                  <div className="absolute -top-3 right-6 px-4 py-1 rounded-full bg-primary text-primary-foreground text-xs font-semibold">
-                    Popular
-                  </div>
-                )}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 max-w-6xl mx-auto">
+            {loading && [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
 
-                {/* Icon */}
-                <div className="mb-6 p-4 rounded-xl bg-primary/10 w-fit group-hover:bg-primary/20 transition-colors">
-                  <service.icon className="h-8 w-8 text-primary" />
+            {publicServices.map((service) => (
+              <div key={service.id} className="flex items-center gap-4 p-4 rounded-2xl glass-effect">
+                <div className="p-3 rounded-xl bg-primary/10">
+                  <Scissors className="h-6 w-6 text-primary" />
                 </div>
-
-                {/* Content */}
-                <h3 className="font-display text-xl font-semibold mb-3">
-                  {service.title}
-                </h3>
-                <p className="text-muted-foreground text-sm mb-6 leading-relaxed">
-                  {service.description}
-                </p>
-
-                {/* Duration */}
-                <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
-                  <Clock className="h-4 w-4" />
-                  <span>{service.duration}</span>
+                <div className="flex-1 min-w-0">
+                  <h2 className="font-display text-lg font-semibold leading-tight">{service.name}</h2>
+                  {service.description && (
+                    <p className="text-sm text-muted-foreground line-clamp-2">{service.description}</p>
+                  )}
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Clock className="h-3.5 w-3.5" />
+                    {service.duration_minutes} min
+                  </p>
                 </div>
-
-                {/* Price & CTA */}
-                <div className="flex items-center justify-between pt-4 border-t border-border">
-                  <span className="text-2xl font-bold text-primary">
-                    {service.price}
-                  </span>
-                  <Link to="/agendar">
-                    <Button size="sm" variant="outline" className="border-primary/50 hover:bg-primary hover:text-primary-foreground">
-                      Agendar
-                    </Button>
-                  </Link>
-                </div>
-
-                {/* Hover effect */}
-                <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-primary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+                <span className="font-bold tabular-nums whitespace-nowrap">{formatPrice(service.price)}</span>
               </div>
             ))}
           </div>
 
-          {/* CTA */}
-          <div className="text-center mt-16">
-            <p className="text-muted-foreground mb-6">
-              Não encontrou o que procura? Entre em contato conosco!
-            </p>
-            <Link to="/agendar">
-              <Button size="lg" className="glow-effect">
-                Agendar Horário
-              </Button>
-            </Link>
+          {!loading && publicServices.length === 0 && (
+            <p className="text-center text-muted-foreground">Nenhum serviço disponível no momento.</p>
+          )}
+
+          <div className="text-center mt-10">
+            <Button asChild size="lg" className="w-full max-w-xs h-12">
+              <Link to="/agendar">Agendar Horário</Link>
+            </Button>
           </div>
         </div>
       </main>
