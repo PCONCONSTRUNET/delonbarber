@@ -1,5 +1,5 @@
 // Mercado Pago: conexão da conta (OAuth), cobranças, webhook e conferência automática.
-// Secrets necessários: MERCADOPAGO_CLIENT_ID e MERCADOPAGO_CLIENT_SECRET
+// As chaves da aplicação ficam na tabela mercadopago_app (só service_role lê).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
@@ -57,10 +57,15 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
 
 // ─── Conta conectada ────────────────────────────────────────────────────────
 
+async function getApp(): Promise<{ client_id: string; client_secret: string }> {
+  const { data, error } = await db.from("mercadopago_app").select("client_id, client_secret").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new UserError("A conexão ainda não foi preparada. Avise o suporte do sistema");
+  return { client_id: data.client_id, client_secret: data.client_secret };
+}
+
 async function requestToken(body: Record<string, string>) {
-  const client_id = Deno.env.get("MERCADOPAGO_CLIENT_ID")?.trim();
-  const client_secret = Deno.env.get("MERCADOPAGO_CLIENT_SECRET")?.trim();
-  if (!client_id || !client_secret) throw new UserError("Faltam as chaves do Mercado Pago nos Secrets");
+  const { client_id, client_secret } = await getApp();
   const resp = await fetch(`${MP_API}/oauth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -433,15 +438,12 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
 
-      const clientId = Deno.env.get("MERCADOPAGO_CLIENT_ID")?.trim();
-      if (!clientId || !Deno.env.get("MERCADOPAGO_CLIENT_SECRET")) {
-        throw new UserError("A conexão ainda não foi preparada. Avise o suporte do sistema");
-      }
+      const { client_id } = await getApp();
       const state = crypto.randomUUID() + crypto.randomUUID();
       const { error } = await db.from("mercadopago_oauth_states").insert({ state, user_id: user.id });
       if (error) throw error;
       const params = new URLSearchParams({
-        client_id: clientId, response_type: "code", platform_id: "mp", state, redirect_uri: FUNCTION_URL,
+        client_id, response_type: "code", platform_id: "mp", state, redirect_uri: FUNCTION_URL,
       });
       return json({ url: `https://auth.mercadopago.com/authorization?${params}` });
     }
