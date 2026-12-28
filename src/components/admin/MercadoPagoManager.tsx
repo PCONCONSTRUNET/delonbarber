@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { CheckCircle2, CreditCard, Loader2, Unplug } from 'lucide-react';
+import { CheckCircle2, Copy, CreditCard, Loader2, Unplug } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -35,8 +36,10 @@ import {
 const CONNECTION_MESSAGES: Record<string, string> = {
   cancelada: 'Conexão cancelada',
   expirada: 'A conexão demorou demais. Tente de novo.',
-  erro: 'O Mercado Pago recusou a conexão. Confira as chaves nos Secrets.',
+  erro: 'O Mercado Pago recusou a conexão. Confira o Client ID, o Client Secret e a URL de redirecionamento.',
 };
+
+const REDIRECT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/mercadopago`;
 
 const PAYMENT_STATUS: Record<string, { label: string; className: string }> = {
   approved: { label: 'Pago', className: 'bg-green-500/15 text-green-500' },
@@ -49,6 +52,7 @@ export function MercadoPagoManager() {
   const [params, setParams] = useSearchParams();
   const { settings, loading } = useMercadoPagoSettings();
   const [busy, setBusy] = useState(false);
+  const [editingKeys, setEditingKeys] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const { data: payments = [] } = useQuery({
     queryKey: ['mercadopago', 'recent'],
@@ -108,7 +112,7 @@ export function MercadoPagoManager() {
     );
   }
 
-  const { connected, enabled } = settings;
+  const { connected, enabled, app_configured: hasKeys } = settings;
 
   return (
     <div className="max-w-2xl space-y-4">
@@ -135,6 +139,14 @@ export function MercadoPagoManager() {
             <Unplug className="h-4 w-4" />
             Desconectar conta
           </Button>
+        ) : !hasKeys || editingKeys ? (
+          <AppKeysForm
+            onSaved={async () => {
+              await reload();
+              setEditingKeys(false);
+            }}
+            onCancel={hasKeys ? () => setEditingKeys(false) : undefined}
+          />
         ) : (
           <Button
             disabled={busy}
@@ -144,6 +156,11 @@ export function MercadoPagoManager() {
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
             Conectar com o Mercado Pago
           </Button>
+        )}
+        {!connected && hasKeys && !editingKeys && (
+          <button type="button" className="text-sm text-muted-foreground underline" onClick={() => setEditingKeys(true)}>
+            Trocar as chaves
+          </button>
         )}
       </section>
 
@@ -250,5 +267,78 @@ export function MercadoPagoManager() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** As chaves vão direto para o servidor e nunca voltam para o navegador. */
+function AppKeysForm({ onSaved, onCancel }: { onSaved: () => Promise<void>; onCancel?: () => void }) {
+  const [clientId, setClientId] = useState('');
+  const [clientSecret, setClientSecret] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await callMercadoPago({ action: 'save_app', client_id: clientId, client_secret: clientSecret });
+      toast.success('Chaves salvas! Agora toque em Conectar.');
+      await onSaved();
+    } catch (err) {
+      toast.error((err as Error).message, { duration: 8000 });
+      setSaving(false);
+    }
+  };
+
+  const copyUrl = async () => {
+    try {
+      await navigator.clipboard.writeText(REDIRECT_URL);
+      toast.success('URL copiada!');
+    } catch {
+      toast.error('Não foi possível copiar');
+    }
+  };
+
+  return (
+    <form onSubmit={save} autoComplete="off" className="space-y-4">
+      <div className="space-y-1.5">
+        <p className="text-sm font-medium">1. Cole esta URL de redirecionamento no Mercado Pago</p>
+        <div className="flex gap-2">
+          <code className="min-w-0 flex-1 select-all break-all rounded-lg bg-muted p-2 text-xs">{REDIRECT_URL}</code>
+          <Button type="button" variant="outline" size="icon" aria-label="Copiar URL" onClick={copyUrl}>
+            <Copy className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+      <p className="text-sm font-medium">2. Cole aqui as credenciais de produção</p>
+      <div className="space-y-1.5">
+        <Label htmlFor="mp-client-id">Client ID</Label>
+        <Input
+          id="mp-client-id"
+          inputMode="numeric"
+          autoComplete="off"
+          value={clientId}
+          onChange={(e) => setClientId(e.target.value)}
+          required
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="mp-client-secret">Client Secret</Label>
+        <Input
+          id="mp-client-secret"
+          type="password"
+          autoComplete="new-password"
+          value={clientSecret}
+          onChange={(e) => setClientSecret(e.target.value)}
+          required
+        />
+      </div>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={saving} className="h-11 flex-1">
+          {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+          Salvar chaves
+        </Button>
+        {onCancel && <Button type="button" variant="outline" className="h-11" onClick={onCancel}>Voltar</Button>}
+      </div>
+    </form>
   );
 }

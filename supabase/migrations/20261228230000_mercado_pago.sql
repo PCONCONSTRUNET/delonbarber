@@ -26,6 +26,17 @@ CREATE POLICY "Admins can update mercadopago settings" ON public.mercadopago_set
   FOR UPDATE TO authenticated
   USING (public.has_role(auth.uid(), 'admin')) WITH CHECK (public.has_role(auth.uid(), 'admin'));
 
+-- Chaves da aplicação preenchidas no painel (o app só sabe SE existem)
+ALTER TABLE public.mercadopago_settings ADD COLUMN IF NOT EXISTS app_configured BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS public.mercadopago_app (
+  singleton_key TEXT PRIMARY KEY DEFAULT 'default' CHECK (singleton_key = 'default'),
+  client_id TEXT NOT NULL,
+  client_secret TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE public.mercadopago_app ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.mercadopago_app FROM anon, authenticated;
+
 -- Chaves da conta: só a edge function (service_role) lê
 CREATE TABLE IF NOT EXISTS public.mercadopago_credentials (
   singleton_key TEXT PRIMARY KEY DEFAULT 'default' CHECK (singleton_key = 'default'),
@@ -90,6 +101,7 @@ RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
   IF auth.uid() IS NOT NULL THEN
     NEW.connected := OLD.connected;
+    NEW.app_configured := OLD.app_configured;
     NEW.connected_at := OLD.connected_at;
     NEW.live_mode := OLD.live_mode;
   END IF;
