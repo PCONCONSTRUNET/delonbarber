@@ -34,6 +34,7 @@ interface Payment {
 interface MpPayment {
   id: number;
   status: string;
+  status_detail?: string;
   external_reference?: string;
   transaction_amount?: number;
   currency_id?: string;
@@ -89,6 +90,11 @@ async function saveCredentials(token: Record<string, unknown>) {
     updated_at: new Date().toISOString(),
   });
   if (error) throw error;
+  if (token.public_key) {
+    const { error: keyError } = await db
+      .from("mercadopago_settings").update({ public_key: token.public_key }).eq("singleton_key", "default");
+    if (keyError) console.error("chave pública não salva", keyError.message);
+  }
 }
 
 async function getAccessToken(): Promise<string> {
@@ -171,7 +177,10 @@ async function issueCharge(payment: Payment, email: string): Promise<Payment> {
     if (!qr?.qr_code) throw new Error("O Mercado Pago não devolveu o código PIX");
     patch = { mp_payment_id: String(created.id), qr_code: qr.qr_code, qr_code_base64: qr.qr_code_base64 ?? null };
   } else {
-    const { data: settings } = await db.from("mercadopago_settings").select("max_installments").single();
+    const { data: settings } = await db.from("mercadopago_settings").select("*").single();
+    // Com a chave pública, o cartão é digitado no próprio app (ação pay_card)
+    if (settings?.public_key) return payment;
+    if (payment.checkout_url) return payment;
     const back = `${SITE_URL}/historico?pagamento=${payment.id}`;
     const pref = await mp<{ id: string; init_point: string }>("/checkout/preferences", {
       method: "POST",
@@ -374,7 +383,7 @@ async function createCharge(user: { id: string; email?: string }, body: Record<s
     p_method: method,
   });
   if (prepared.free) return json({ payment: { status: "approved", free: true } });
-  if (prepared.reused) return json({ payment: publicView(prepared) });
+  if (prepared.reused && prepared.method === "pix") return json({ payment: publicView(prepared) });
 
   try {
     return json({ payment: publicView(await issueCharge(prepared, user.email || "cliente@delonbarber.com")) });
@@ -382,6 +391,67 @@ async function createCharge(user: { id: string; email?: string }, body: Record<s
     await rpc("mercadopago_close_payment", { p_payment_id: prepared.id, p_status: "failed" });
     throw e;
   }
+}
+
+const REJECTIONS: Record<string, string> = {
+  cc_rejected_bad_filled_card_number: "Confira o número do cartão.",
+  cc_rejected_bad_filled_date: "Confira a validade do cartão.",
+  cc_rejected_bad_filled_security_code: "Confira o código de segurança (CVV).",
+  cc_rejected_bad_filled_other: "Confira os dados do cartão.",
+  cc_rejected_insufficient_amount: "Cartão sem limite suficiente.",
+  cc_rejected_call_for_authorize: "O banco pediu autorização. Ligue para o banco ou use outro cartão.",
+  cc_rejected_card_disabled: "Cartão não habilitado. Fale com o banco ou use outro.",
+  cc_rejected_duplicated_payment: "Já existe um pagamento igual a este. Aguarde alguns minutos.",
+  cc_rejected_max_attempts: "Muitas tentativas. Use outro cartão ou pague com PIX.",
+  cc_rejected_invalid_installments: "Este cartão não aceita esse parcelamento.",
+};
+
+/** Cobra o cartão. O app envia só o token gerado pelo Mercado Pago, nunca os dados do cartão. */
+async function payCard(user: { id: string; email?: string }, body: Record<string, any>): Promise<Response> {
+  const token = String(body.token ?? "");
+  const methodId = String(body.payment_method_id ?? "");
+  const installments = Number(body.installments);
+  const cpf = String(body.cpf ?? "").replace(/\D/g, "");
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(token) || !/^[a-z0-9_]{2,30}$/.test(methodId) || cpf.length !== 11) {
+    throw new UserError("Confira os dados do cartão");
+  }
+  const payment = await loadPayment(String(body.payment_id ?? ""));
+  if (!payment || payment.user_id !== user.id || payment.method !== "card") throw new UserError("Pagamento não encontrado");
+  const { data: s } = await db.from("mercadopago_settings").select("*").single();
+  if (!s?.enabled || !s.card_enabled) throw new UserError("Pagamento com cartão indisponível no momento");
+  if (!Number.isInteger(installments) || installments < 1 || installments > s.max_installments) {
+    throw new UserError("Parcelamento indisponível");
+  }
+
+  // Uma tentativa anterior pode ter sido aprovada sem o app receber a resposta
+  const current = await sync(payment);
+  if (current.status !== "pending") return json({ payment: publicView(current) });
+  if (!(await rpc<boolean>("mercadopago_claim_card", { p_payment_id: payment.id, p_user_id: user.id }))) {
+    throw new UserError("Já estamos processando seu pagamento. Aguarde um instante.");
+  }
+
+  // Se esta chamada falhar sem resposta, a trava continua: a cobrança pode ter sido feita.
+  const issuer = Number(body.issuer_id);
+  const charge = await mp<MpPayment>("/v1/payments", {
+    method: "POST",
+    idempotencyKey: `${payment.id}-${token}`,
+    body: {
+      transaction_amount: Number(payment.amount),
+      token,
+      installments,
+      payment_method_id: methodId,
+      ...(Number.isInteger(issuer) && issuer > 0 ? { issuer_id: issuer } : {}),
+      description: payment.description,
+      external_reference: payment.id,
+      notification_url: FUNCTION_URL,
+      binary_mode: true,
+      payer: { email: user.email || "cliente@delonbarber.com", identification: { type: "CPF", number: cpf } },
+    },
+  });
+  if (await confirmIfPaid(payment, charge)) return json({ payment: publicView((await loadPayment(payment.id))!) });
+
+  await db.from("online_payments").update({ charging_at: null }).eq("id", payment.id);
+  throw new UserError(REJECTIONS[charge.status_detail ?? ""] ?? "Cartão recusado. Tente outro cartão ou pague com PIX.");
 }
 
 const DB_MESSAGES: Record<string, string> = {
@@ -413,6 +483,7 @@ Deno.serve(async (req) => {
     if (!user) return json({ error: "Entre na sua conta para continuar" }, 401);
 
     if (body.action === "create") return await createCharge(user, body);
+    if (body.action === "pay_card") return await payCard(user, body);
 
     if (body.action === "status") {
       const payment = await loadPayment(String(body.payment_id ?? ""));
@@ -428,7 +499,7 @@ Deno.serve(async (req) => {
       if (body.action === "disconnect") {
         const { error } = await db
           .from("mercadopago_settings")
-          .update({ enabled: false, connected: false, connected_at: null, live_mode: null })
+          .update({ enabled: false, connected: false, connected_at: null, live_mode: null, public_key: null })
           .eq("singleton_key", "default");
         if (error) throw error;
         // Mantém a chave enquanto houver cobrança aberta, para não perder um pagamento em andamento

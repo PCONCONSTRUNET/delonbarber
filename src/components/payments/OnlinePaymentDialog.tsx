@@ -17,6 +17,7 @@ import {
   PENDING_PAYMENTS_KEY,
   useMercadoPagoSettings,
 } from '@/lib/mercadoPago';
+import { CreditCardForm } from './CreditCardForm';
 import { PaymentCountdown } from './PaymentCountdown';
 import { PaymentRequiredNotice } from './PaymentRequiredNotice';
 
@@ -35,6 +36,7 @@ export function OnlinePaymentDialog({ target, onClose }: OnlinePaymentDialogProp
   const [payment, setPayment] = useState<OnlinePayment | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [charging, setCharging] = useState(false);
   const requestRef = useRef(0);
 
   const generate = useCallback(async (t: OnlineTarget, m: OnlineMethod) => {
@@ -104,6 +106,7 @@ export function OnlinePaymentDialog({ target, onClose }: OnlinePaymentDialogProp
   }, [paid]);
 
   const close = () => {
+    if (charging) return; // cobrança em andamento: espera a resposta
     queryClient.invalidateQueries({ queryKey: PENDING_PAYMENTS_KEY });
     onClose(paid);
   };
@@ -169,7 +172,7 @@ export function OnlinePaymentDialog({ target, onClose }: OnlinePaymentDialogProp
                   <button
                     key={m}
                     type="button"
-                    disabled={!payment && !error}
+                    disabled={charging || (!payment && !error)}
                     aria-pressed={method === m}
                     onClick={() => method !== m && generate(target, m)}
                     className={cn(
@@ -212,6 +215,14 @@ export function OnlinePaymentDialog({ target, onClose }: OnlinePaymentDialogProp
                 </Button>
                 <Waiting />
               </div>
+            ) : !payment.checkout_url && settings?.public_key ? (
+              <CreditCardForm
+                payment={payment}
+                publicKey={settings.public_key}
+                maxInstallments={settings.max_installments}
+                onProcessing={setCharging}
+                onResult={setPayment}
+              />
             ) : (
               <div className="space-y-3">
                 <p className="text-center text-sm text-muted-foreground">

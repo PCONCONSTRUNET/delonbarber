@@ -13,6 +13,8 @@ export interface MercadoPagoSettings {
   connected: boolean;
   live_mode: boolean | null;
   connected_at: string | null;
+  /** Chave pública: usada só para os campos seguros do cartão */
+  public_key?: string | null;
 }
 
 export interface OnlinePayment {
